@@ -6,6 +6,7 @@ import '../services/llm_client.dart';
 import '../services/material_parser.dart';
 import '../services/question_matcher.dart';
 import '../services/weight_calculator.dart';
+import 'analysis_screen.dart';
 import 'practice_screen.dart';
 import 'providers.dart';
 
@@ -77,7 +78,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('专业课模拟卷生成')),
+      appBar: AppBar(
+        title: const Text('专业课模拟卷生成'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.assessment),
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AnalysisScreen())),
+          ),
+        ],
+      ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(controller: _endpoint, decoration: const InputDecoration(labelText: 'Endpoint')),
         TextField(controller: _key, decoration: const InputDecoration(labelText: 'API Key'), obscureText: true),

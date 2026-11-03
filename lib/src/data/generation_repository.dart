@@ -22,6 +22,8 @@ abstract class GenerationRepository {
   Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex);
   Future<List<QuestionData>> getPaperQuestions(int paperId);
   Future<void> insertAttempt(AttemptData a);
+  Future<List<QuestionData>> getWrongQuestions();
+  Future<List<KpAccuracy>> getKnowledgePointAccuracy(int examId);
 }
 
 class DriftGenerationRepository implements GenerationRepository {
@@ -202,6 +204,53 @@ class DriftGenerationRepository implements GenerationRepository {
         ));
   }
 
+  @override
+  Future<List<QuestionData>> getWrongQuestions() async {
+    final rows = await (db.select(db.attempts).join([
+      innerJoin(db.questions, db.questions.id.equalsExp(db.attempts.questionId)),
+    ])
+          ..where(db.attempts.isCorrect.equals(false))
+          ..orderBy([OrderingTerm.desc(db.attempts.createdAt)]))
+        .get();
+    final seen = <int>{};
+    final result = <QuestionData>[];
+    for (final r in rows) {
+      final q = _toQuestion(r.readTable(db.questions));
+      if (seen.add(q.id!)) result.add(q);
+    }
+    return result;
+  }
+
+  @override
+  Future<List<KpAccuracy>> getKnowledgePointAccuracy(int examId) async {
+    final rows = await (db.select(db.attempts).join([
+      innerJoin(db.questions, db.questions.id.equalsExp(db.attempts.questionId)),
+      innerJoin(db.modules, db.modules.id.equalsExp(db.questions.moduleId)),
+    ])..where(db.modules.examId.equals(examId)))
+        .get();
+    final kps = await getAllKnowledgePoints(examId);
+    final nameOf = {for (final k in kps) k.id: k.name};
+
+    final stats = <int, _KpStat>{};
+    for (final r in rows) {
+      final q = r.readTable(db.questions);
+      final kpId = q.knowledgePointId;
+      if (kpId == null) continue;
+      final a = r.readTable(db.attempts);
+      final s = stats.putIfAbsent(kpId, () => _KpStat(nameOf[kpId] ?? '未命名'));
+      s.total++;
+      if (a.isCorrect) s.correct++;
+    }
+    return stats.entries
+        .map((e) => KpAccuracy(
+              knowledgePointId: e.key,
+              knowledgePointName: e.value.name,
+              total: e.value.total,
+              correct: e.value.correct,
+            ))
+        .toList();
+  }
+
   QuestionData _toQuestion(dynamic q) => QuestionData(
         id: q.id, moduleId: q.moduleId, chapterId: q.chapterId,
         knowledgePointId: q.knowledgePointId, stem: q.stem,
@@ -209,4 +258,11 @@ class DriftGenerationRepository implements GenerationRepository {
         answerIndex: q.answerIndex, explanation: q.explanation,
         source: q.source, difficulty: q.difficulty, hasFigure: q.hasFigure,
       );
+}
+
+class _KpStat {
+  final String name;
+  int total = 0;
+  int correct = 0;
+  _KpStat(this.name);
 }

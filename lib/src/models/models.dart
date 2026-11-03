@@ -104,6 +104,20 @@ class AttemptData {
   });
 }
 
+class KpAccuracy {
+  final int knowledgePointId;
+  final String knowledgePointName;
+  final int total;
+  final int correct;
+  KpAccuracy({
+    required this.knowledgePointId,
+    required this.knowledgePointName,
+    required this.total,
+    required this.correct,
+  });
+  double get accuracy => total == 0 ? 0 : correct / total;
+}
+
 class GenerationTarget {
   final int moduleId;
   final String moduleName;
