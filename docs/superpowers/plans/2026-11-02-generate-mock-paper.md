@@ -1746,4 +1746,4 @@ git commit -m "feat: 最小 UI（导入大纲/真题 -> 生成模拟卷）"
 - 里程碑 3：刷题（套题模式 + 自动判分 + `Attempt`）
 - 里程碑 4：记录与分析（错题本 / 薄弱点 / 趋势 / 定向补强）
 - 里程碑 5：Word/PDF 解析 + 多专业课配置界面
-- 暂缓项：API Key 安全存储（flutter_secure_storage）、生成中断续生成、扫描件 OCR
+- 暂缓项：API Key 安全存储（flutter_secure_storage）、生成中断续生成、PDF 切图存图 + 视觉大模型描述
