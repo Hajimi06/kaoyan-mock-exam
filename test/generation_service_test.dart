@@ -54,6 +54,9 @@ class _FakeLLM implements LLMClient {
   @override
   Future<String> generateJson({required String systemPrompt, required String userPrompt}) async {
     calls++;
+    if (systemPrompt.contains('审核')) {
+      return '{"pass":true,"issues":[]}';
+    }
     return '{"stem":"题$calls","options":["1","2","3","4"],"answer":0,"explanation":"解析","difficulty":"medium"}';
   }
 }

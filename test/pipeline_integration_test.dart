@@ -19,6 +19,9 @@ class _ScriptedLLM implements LLMClient {
     if (systemPrompt.contains('匹配')) {
       return '{"knowledge_point_id":1}';
     }
+    if (systemPrompt.contains('审核')) {
+      return '{"pass":true,"issues":[]}';
+    }
     return '{"stem":"测试题","options":["A","B","C","D"],"answer":0,"explanation":"解析","difficulty":"medium"}';
   }
 }
