@@ -45,6 +45,8 @@ class _FakeRepo implements GenerationRepository {
       paperQuestions.add((paperId, questionId, orderIndex));
   @override
   Future<List<QuestionData>> getPaperQuestions(int paperId) async => [];
+  @override
+  Future<void> insertAttempt(AttemptData a) async {}
 }
 
 class _FakeLLM implements LLMClient {

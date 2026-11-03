@@ -6,6 +6,7 @@ import '../services/llm_client.dart';
 import '../services/material_parser.dart';
 import '../services/question_matcher.dart';
 import '../services/weight_calculator.dart';
+import 'practice_screen.dart';
 import 'providers.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -52,11 +53,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       setState(() => _status = '权重完成，生成模拟卷…');
 
       final service = GenerationService(repo: repo, llm: llm);
-      final paperId = await service.generatePaper(
-          examId: 1, title: '模拟卷 ${DateTime.now().millisecondsSinceEpoch}');
+      final title = '模拟卷 ${DateTime.now().millisecondsSinceEpoch}';
+      final paperId = await service.generatePaper(examId: 1, title: title);
       final paperQs = await repo.getPaperQuestions(paperId);
       if (mounted) setState(() => _status = '完成，共 ${paperQs.length} 题');
       _toast('完成，共 ${paperQs.length} 题');
+      if (mounted) {
+        Navigator.push(context, MaterialPageRoute(
+          builder: (_) => PracticeScreen(paperId: paperId, title: title),
+        ));
+      }
     } catch (e) {
       if (mounted) setState(() => _status = '失败：$e');
       _toast('失败：$e');

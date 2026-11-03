@@ -68,6 +68,16 @@ class PaperQuestions extends Table {
   IntColumn get orderIndex => integer()();
 }
 
+class Attempts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get questionId => integer().references(Questions, #id)();
+  IntColumn get paperId => integer().nullable().references(Papers, #id)();
+  IntColumn get userAnswer => integer()();
+  BoolColumn get isCorrect => boolean()();
+  IntColumn get timeSpentMs => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
 class MaterialDocs extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get title => text()();
@@ -84,12 +94,24 @@ class UserConfigs extends Table {
 
 @DriftDatabase(tables: [
   Exams, Modules, Chapters, KnowledgePoints, SyllabusItems,
-  Questions, Papers, PaperQuestions, MaterialDocs, UserConfigs,
+  Questions, Papers, PaperQuestions, Attempts, MaterialDocs, UserConfigs,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'mock_exam'));
   AppDatabase.forTesting(super.e) : super();
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          // 开发期：结构变更直接重建，避免写迁移脚本
+          for (final entity in allSchemaEntities) {
+            await m.drop(entity);
+          }
+          await m.createAll();
+        },
+      );
 }

@@ -21,6 +21,7 @@ abstract class GenerationRepository {
   Future<int> insertPaper(PaperData p);
   Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex);
   Future<List<QuestionData>> getPaperQuestions(int paperId);
+  Future<void> insertAttempt(AttemptData a);
 }
 
 class DriftGenerationRepository implements GenerationRepository {
@@ -187,6 +188,18 @@ class DriftGenerationRepository implements GenerationRepository {
           ..orderBy([OrderingTerm.asc(db.paperQuestions.orderIndex)]))
         .get();
     return rows.map((r) => _toQuestion(r.readTable(db.questions))).toList();
+  }
+
+  @override
+  Future<void> insertAttempt(AttemptData a) async {
+    await db.into(db.attempts).insert(AttemptsCompanion.insert(
+          questionId: a.questionId,
+          paperId: Value(a.paperId),
+          userAnswer: a.userAnswer,
+          isCorrect: a.isCorrect,
+          timeSpentMs: a.timeSpentMs,
+          createdAt: DateTime.now(),
+        ));
   }
 
   QuestionData _toQuestion(dynamic q) => QuestionData(

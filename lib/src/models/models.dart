@@ -87,6 +87,23 @@ class PaperData {
   PaperData({this.id, required this.examId, required this.title, required this.status});
 }
 
+class AttemptData {
+  final int? id;
+  final int questionId;
+  final int? paperId;
+  final int userAnswer; // 0-3；-1 = 未答
+  final bool isCorrect;
+  final int timeSpentMs;
+  AttemptData({
+    this.id,
+    required this.questionId,
+    this.paperId,
+    required this.userAnswer,
+    required this.isCorrect,
+    required this.timeSpentMs,
+  });
+}
+
 class GenerationTarget {
   final int moduleId;
   final String moduleName;

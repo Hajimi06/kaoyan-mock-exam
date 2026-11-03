@@ -2907,6 +2907,478 @@ class PaperQuestionsCompanion extends UpdateCompanion<PaperQuestion> {
   }
 }
 
+class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AttemptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _questionIdMeta = const VerificationMeta(
+    'questionId',
+  );
+  @override
+  late final GeneratedColumn<int> questionId = GeneratedColumn<int>(
+    'question_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES questions (id)',
+    ),
+  );
+  static const VerificationMeta _paperIdMeta = const VerificationMeta(
+    'paperId',
+  );
+  @override
+  late final GeneratedColumn<int> paperId = GeneratedColumn<int>(
+    'paper_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES papers (id)',
+    ),
+  );
+  static const VerificationMeta _userAnswerMeta = const VerificationMeta(
+    'userAnswer',
+  );
+  @override
+  late final GeneratedColumn<int> userAnswer = GeneratedColumn<int>(
+    'user_answer',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isCorrectMeta = const VerificationMeta(
+    'isCorrect',
+  );
+  @override
+  late final GeneratedColumn<bool> isCorrect = GeneratedColumn<bool>(
+    'is_correct',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_correct" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _timeSpentMsMeta = const VerificationMeta(
+    'timeSpentMs',
+  );
+  @override
+  late final GeneratedColumn<int> timeSpentMs = GeneratedColumn<int>(
+    'time_spent_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    questionId,
+    paperId,
+    userAnswer,
+    isCorrect,
+    timeSpentMs,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'attempts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Attempt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('question_id')) {
+      context.handle(
+        _questionIdMeta,
+        questionId.isAcceptableOrUnknown(data['question_id']!, _questionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_questionIdMeta);
+    }
+    if (data.containsKey('paper_id')) {
+      context.handle(
+        _paperIdMeta,
+        paperId.isAcceptableOrUnknown(data['paper_id']!, _paperIdMeta),
+      );
+    }
+    if (data.containsKey('user_answer')) {
+      context.handle(
+        _userAnswerMeta,
+        userAnswer.isAcceptableOrUnknown(data['user_answer']!, _userAnswerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userAnswerMeta);
+    }
+    if (data.containsKey('is_correct')) {
+      context.handle(
+        _isCorrectMeta,
+        isCorrect.isAcceptableOrUnknown(data['is_correct']!, _isCorrectMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_isCorrectMeta);
+    }
+    if (data.containsKey('time_spent_ms')) {
+      context.handle(
+        _timeSpentMsMeta,
+        timeSpentMs.isAcceptableOrUnknown(
+          data['time_spent_ms']!,
+          _timeSpentMsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_timeSpentMsMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Attempt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Attempt(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      questionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}question_id'],
+      )!,
+      paperId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}paper_id'],
+      ),
+      userAnswer: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_answer'],
+      )!,
+      isCorrect: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_correct'],
+      )!,
+      timeSpentMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_spent_ms'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AttemptsTable createAlias(String alias) {
+    return $AttemptsTable(attachedDatabase, alias);
+  }
+}
+
+class Attempt extends DataClass implements Insertable<Attempt> {
+  final int id;
+  final int questionId;
+  final int? paperId;
+  final int userAnswer;
+  final bool isCorrect;
+  final int timeSpentMs;
+  final DateTime createdAt;
+  const Attempt({
+    required this.id,
+    required this.questionId,
+    this.paperId,
+    required this.userAnswer,
+    required this.isCorrect,
+    required this.timeSpentMs,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['question_id'] = Variable<int>(questionId);
+    if (!nullToAbsent || paperId != null) {
+      map['paper_id'] = Variable<int>(paperId);
+    }
+    map['user_answer'] = Variable<int>(userAnswer);
+    map['is_correct'] = Variable<bool>(isCorrect);
+    map['time_spent_ms'] = Variable<int>(timeSpentMs);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AttemptsCompanion toCompanion(bool nullToAbsent) {
+    return AttemptsCompanion(
+      id: Value(id),
+      questionId: Value(questionId),
+      paperId: paperId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paperId),
+      userAnswer: Value(userAnswer),
+      isCorrect: Value(isCorrect),
+      timeSpentMs: Value(timeSpentMs),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory Attempt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Attempt(
+      id: serializer.fromJson<int>(json['id']),
+      questionId: serializer.fromJson<int>(json['questionId']),
+      paperId: serializer.fromJson<int?>(json['paperId']),
+      userAnswer: serializer.fromJson<int>(json['userAnswer']),
+      isCorrect: serializer.fromJson<bool>(json['isCorrect']),
+      timeSpentMs: serializer.fromJson<int>(json['timeSpentMs']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'questionId': serializer.toJson<int>(questionId),
+      'paperId': serializer.toJson<int?>(paperId),
+      'userAnswer': serializer.toJson<int>(userAnswer),
+      'isCorrect': serializer.toJson<bool>(isCorrect),
+      'timeSpentMs': serializer.toJson<int>(timeSpentMs),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  Attempt copyWith({
+    int? id,
+    int? questionId,
+    Value<int?> paperId = const Value.absent(),
+    int? userAnswer,
+    bool? isCorrect,
+    int? timeSpentMs,
+    DateTime? createdAt,
+  }) => Attempt(
+    id: id ?? this.id,
+    questionId: questionId ?? this.questionId,
+    paperId: paperId.present ? paperId.value : this.paperId,
+    userAnswer: userAnswer ?? this.userAnswer,
+    isCorrect: isCorrect ?? this.isCorrect,
+    timeSpentMs: timeSpentMs ?? this.timeSpentMs,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  Attempt copyWithCompanion(AttemptsCompanion data) {
+    return Attempt(
+      id: data.id.present ? data.id.value : this.id,
+      questionId: data.questionId.present
+          ? data.questionId.value
+          : this.questionId,
+      paperId: data.paperId.present ? data.paperId.value : this.paperId,
+      userAnswer: data.userAnswer.present
+          ? data.userAnswer.value
+          : this.userAnswer,
+      isCorrect: data.isCorrect.present ? data.isCorrect.value : this.isCorrect,
+      timeSpentMs: data.timeSpentMs.present
+          ? data.timeSpentMs.value
+          : this.timeSpentMs,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Attempt(')
+          ..write('id: $id, ')
+          ..write('questionId: $questionId, ')
+          ..write('paperId: $paperId, ')
+          ..write('userAnswer: $userAnswer, ')
+          ..write('isCorrect: $isCorrect, ')
+          ..write('timeSpentMs: $timeSpentMs, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    questionId,
+    paperId,
+    userAnswer,
+    isCorrect,
+    timeSpentMs,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Attempt &&
+          other.id == this.id &&
+          other.questionId == this.questionId &&
+          other.paperId == this.paperId &&
+          other.userAnswer == this.userAnswer &&
+          other.isCorrect == this.isCorrect &&
+          other.timeSpentMs == this.timeSpentMs &&
+          other.createdAt == this.createdAt);
+}
+
+class AttemptsCompanion extends UpdateCompanion<Attempt> {
+  final Value<int> id;
+  final Value<int> questionId;
+  final Value<int?> paperId;
+  final Value<int> userAnswer;
+  final Value<bool> isCorrect;
+  final Value<int> timeSpentMs;
+  final Value<DateTime> createdAt;
+  const AttemptsCompanion({
+    this.id = const Value.absent(),
+    this.questionId = const Value.absent(),
+    this.paperId = const Value.absent(),
+    this.userAnswer = const Value.absent(),
+    this.isCorrect = const Value.absent(),
+    this.timeSpentMs = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  AttemptsCompanion.insert({
+    this.id = const Value.absent(),
+    required int questionId,
+    this.paperId = const Value.absent(),
+    required int userAnswer,
+    required bool isCorrect,
+    required int timeSpentMs,
+    required DateTime createdAt,
+  }) : questionId = Value(questionId),
+       userAnswer = Value(userAnswer),
+       isCorrect = Value(isCorrect),
+       timeSpentMs = Value(timeSpentMs),
+       createdAt = Value(createdAt);
+  static Insertable<Attempt> custom({
+    Expression<int>? id,
+    Expression<int>? questionId,
+    Expression<int>? paperId,
+    Expression<int>? userAnswer,
+    Expression<bool>? isCorrect,
+    Expression<int>? timeSpentMs,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (questionId != null) 'question_id': questionId,
+      if (paperId != null) 'paper_id': paperId,
+      if (userAnswer != null) 'user_answer': userAnswer,
+      if (isCorrect != null) 'is_correct': isCorrect,
+      if (timeSpentMs != null) 'time_spent_ms': timeSpentMs,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  AttemptsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? questionId,
+    Value<int?>? paperId,
+    Value<int>? userAnswer,
+    Value<bool>? isCorrect,
+    Value<int>? timeSpentMs,
+    Value<DateTime>? createdAt,
+  }) {
+    return AttemptsCompanion(
+      id: id ?? this.id,
+      questionId: questionId ?? this.questionId,
+      paperId: paperId ?? this.paperId,
+      userAnswer: userAnswer ?? this.userAnswer,
+      isCorrect: isCorrect ?? this.isCorrect,
+      timeSpentMs: timeSpentMs ?? this.timeSpentMs,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (questionId.present) {
+      map['question_id'] = Variable<int>(questionId.value);
+    }
+    if (paperId.present) {
+      map['paper_id'] = Variable<int>(paperId.value);
+    }
+    if (userAnswer.present) {
+      map['user_answer'] = Variable<int>(userAnswer.value);
+    }
+    if (isCorrect.present) {
+      map['is_correct'] = Variable<bool>(isCorrect.value);
+    }
+    if (timeSpentMs.present) {
+      map['time_spent_ms'] = Variable<int>(timeSpentMs.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttemptsCompanion(')
+          ..write('id: $id, ')
+          ..write('questionId: $questionId, ')
+          ..write('paperId: $paperId, ')
+          ..write('userAnswer: $userAnswer, ')
+          ..write('isCorrect: $isCorrect, ')
+          ..write('timeSpentMs: $timeSpentMs, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MaterialDocsTable extends MaterialDocs
     with TableInfo<$MaterialDocsTable, MaterialDoc> {
   @override
@@ -3519,6 +3991,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $QuestionsTable questions = $QuestionsTable(this);
   late final $PapersTable papers = $PapersTable(this);
   late final $PaperQuestionsTable paperQuestions = $PaperQuestionsTable(this);
+  late final $AttemptsTable attempts = $AttemptsTable(this);
   late final $MaterialDocsTable materialDocs = $MaterialDocsTable(this);
   late final $UserConfigsTable userConfigs = $UserConfigsTable(this);
   @override
@@ -3534,6 +4007,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     questions,
     papers,
     paperQuestions,
+    attempts,
     materialDocs,
     userConfigs,
   ];
@@ -5777,6 +6251,25 @@ final class $$QuestionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$AttemptsTable, List<Attempt>> _attemptsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.attempts,
+    aliasName: 'questions__id__attempts__question_id',
+  );
+
+  $$AttemptsTableProcessedTableManager get attemptsRefs {
+    final manager = $$AttemptsTableTableManager(
+      $_db,
+      $_db.attempts,
+    ).filter((f) => f.questionId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_attemptsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$QuestionsTableFilterComposer
@@ -5913,6 +6406,31 @@ class $$QuestionsTableFilterComposer
           }) => $$PaperQuestionsTableFilterComposer(
             $db: $db,
             $table: $db.paperQuestions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> attemptsRefs(
+    Expression<bool> Function($$AttemptsTableFilterComposer f) f,
+  ) {
+    final $$AttemptsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.attempts,
+      getReferencedColumn: (t) => t.questionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttemptsTableFilterComposer(
+            $db: $db,
+            $table: $db.attempts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6176,6 +6694,31 @@ class $$QuestionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> attemptsRefs<T extends Object>(
+    Expression<T> Function($$AttemptsTableAnnotationComposer a) f,
+  ) {
+    final $$AttemptsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.attempts,
+      getReferencedColumn: (t) => t.questionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttemptsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.attempts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$QuestionsTableTableManager
@@ -6196,6 +6739,7 @@ class $$QuestionsTableTableManager
             bool chapterId,
             bool knowledgePointId,
             bool paperQuestionsRefs,
+            bool attemptsRefs,
           })
         > {
   $$QuestionsTableTableManager(_$AppDatabase db, $QuestionsTable table)
@@ -6275,11 +6819,13 @@ class $$QuestionsTableTableManager
                 chapterId = false,
                 knowledgePointId = false,
                 paperQuestionsRefs = false,
+                attemptsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (paperQuestionsRefs) db.paperQuestions,
+                    if (attemptsRefs) db.attempts,
                   ],
                   addJoins:
                       <
@@ -6355,6 +6901,26 @@ class $$QuestionsTableTableManager
                           referencedColumn: 'question_id',
                           typedResults: items,
                         ),
+                      if (attemptsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Question,
+                          $QuestionsTable,
+                          Attempt,
+                          $AttemptsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$QuestionsTableReferences
+                              ._attemptsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$QuestionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).attemptsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'question_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6380,6 +6946,7 @@ typedef $$QuestionsTableProcessedTableManager =
         bool chapterId,
         bool knowledgePointId,
         bool paperQuestionsRefs,
+        bool attemptsRefs,
       })
     >;
 typedef $$PapersTableCreateCompanionBuilder = PapersCompanion Function({
@@ -6431,6 +6998,25 @@ final class $$PapersTableReferences
     ).filter((f) => f.paperId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_paperQuestionsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$AttemptsTable, List<Attempt>> _attemptsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.attempts,
+    aliasName: 'papers__id__attempts__paper_id',
+  );
+
+  $$AttemptsTableProcessedTableManager get attemptsRefs {
+    final manager = $$AttemptsTableTableManager(
+      $_db,
+      $_db.attempts,
+    ).filter((f) => f.paperId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_attemptsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -6505,6 +7091,31 @@ class $$PapersTableFilterComposer
           }) => $$PaperQuestionsTableFilterComposer(
             $db: $db,
             $table: $db.paperQuestions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> attemptsRefs(
+    Expression<bool> Function($$AttemptsTableFilterComposer f) f,
+  ) {
+    final $$AttemptsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.attempts,
+      getReferencedColumn: (t) => t.paperId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttemptsTableFilterComposer(
+            $db: $db,
+            $table: $db.attempts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6636,6 +7247,31 @@ class $$PapersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> attemptsRefs<T extends Object>(
+    Expression<T> Function($$AttemptsTableAnnotationComposer a) f,
+  ) {
+    final $$AttemptsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.attempts,
+      getReferencedColumn: (t) => t.paperId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttemptsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.attempts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$PapersTableTableManager
@@ -6651,7 +7287,11 @@ class $$PapersTableTableManager
           $$PapersTableUpdateCompanionBuilder,
           (Paper, $$PapersTableReferences),
           Paper,
-          PrefetchHooks Function({bool examId, bool paperQuestionsRefs})
+          PrefetchHooks Function({
+            bool examId,
+            bool paperQuestionsRefs,
+            bool attemptsRefs,
+          })
         > {
   $$PapersTableTableManager(_$AppDatabase db, $PapersTable table)
     : super(
@@ -6701,11 +7341,16 @@ class $$PapersTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({examId = false, paperQuestionsRefs = false}) {
+              ({
+                examId = false,
+                paperQuestionsRefs = false,
+                attemptsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (paperQuestionsRefs) db.paperQuestions,
+                    if (attemptsRefs) db.attempts,
                   ],
                   addJoins:
                       <
@@ -6759,6 +7404,26 @@ class $$PapersTableTableManager
                           referencedColumn: 'paper_id',
                           typedResults: items,
                         ),
+                      if (attemptsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Paper,
+                          $PapersTable,
+                          Attempt,
+                          $AttemptsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PapersTableReferences
+                              ._attemptsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PapersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).attemptsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'paper_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6779,7 +7444,11 @@ typedef $$PapersTableProcessedTableManager =
       $$PapersTableUpdateCompanionBuilder,
       (Paper, $$PapersTableReferences),
       Paper,
-      PrefetchHooks Function({bool examId, bool paperQuestionsRefs})
+      PrefetchHooks Function({
+        bool examId,
+        bool paperQuestionsRefs,
+        bool attemptsRefs,
+      })
     >;
 typedef $$PaperQuestionsTableCreateCompanionBuilder =
     PaperQuestionsCompanion Function({
@@ -7162,6 +7831,439 @@ typedef $$PaperQuestionsTableProcessedTableManager =
       (PaperQuestion, $$PaperQuestionsTableReferences),
       PaperQuestion,
       PrefetchHooks Function({bool paperId, bool questionId})
+    >;
+typedef $$AttemptsTableCreateCompanionBuilder = AttemptsCompanion Function({
+  Value<int> id,
+  required int questionId,
+  Value<int?> paperId,
+  required int userAnswer,
+  required bool isCorrect,
+  required int timeSpentMs,
+  required DateTime createdAt,
+});
+typedef $$AttemptsTableUpdateCompanionBuilder = AttemptsCompanion Function({
+  Value<int> id,
+  Value<int> questionId,
+  Value<int?> paperId,
+  Value<int> userAnswer,
+  Value<bool> isCorrect,
+  Value<int> timeSpentMs,
+  Value<DateTime> createdAt,
+});
+
+final class $$AttemptsTableReferences
+    extends BaseReferences<_$AppDatabase, $AttemptsTable, Attempt> {
+  $$AttemptsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $QuestionsTable _questionIdTable(_$AppDatabase db) =>
+      db.questions.createAlias('attempts__question_id__questions__id');
+
+  $$QuestionsTableProcessedTableManager get questionId {
+    final $_column = $_itemColumn<int>('question_id')!;
+
+    final manager = $$QuestionsTableTableManager(
+      $_db,
+      $_db.questions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_questionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $PapersTable _paperIdTable(_$AppDatabase db) =>
+      db.papers.createAlias('attempts__paper_id__papers__id');
+
+  $$PapersTableProcessedTableManager? get paperId {
+    final $_column = $_itemColumn<int>('paper_id');
+    if ($_column == null) return null;
+    final manager = $$PapersTableTableManager(
+      $_db,
+      $_db.papers,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_paperIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AttemptsTableFilterComposer
+    extends Composer<_$AppDatabase, $AttemptsTable> {
+  $$AttemptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get userAnswer => $composableBuilder(
+    column: $table.userAnswer,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isCorrect => $composableBuilder(
+    column: $table.isCorrect,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeSpentMs => $composableBuilder(
+    column: $table.timeSpentMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$QuestionsTableFilterComposer get questionId {
+    final $$QuestionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.questionId,
+      referencedTable: $db.questions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$QuestionsTableFilterComposer(
+            $db: $db,
+            $table: $db.questions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PapersTableFilterComposer get paperId {
+    final $$PapersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.paperId,
+      referencedTable: $db.papers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PapersTableFilterComposer(
+            $db: $db,
+            $table: $db.papers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AttemptsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AttemptsTable> {
+  $$AttemptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get userAnswer => $composableBuilder(
+    column: $table.userAnswer,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isCorrect => $composableBuilder(
+    column: $table.isCorrect,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timeSpentMs => $composableBuilder(
+    column: $table.timeSpentMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$QuestionsTableOrderingComposer get questionId {
+    final $$QuestionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.questionId,
+      referencedTable: $db.questions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$QuestionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.questions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PapersTableOrderingComposer get paperId {
+    final $$PapersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.paperId,
+      referencedTable: $db.papers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PapersTableOrderingComposer(
+            $db: $db,
+            $table: $db.papers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AttemptsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AttemptsTable> {
+  $$AttemptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get userAnswer => $composableBuilder(
+    column: $table.userAnswer,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isCorrect =>
+      $composableBuilder(column: $table.isCorrect, builder: (column) => column);
+
+  GeneratedColumn<int> get timeSpentMs => $composableBuilder(
+    column: $table.timeSpentMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$QuestionsTableAnnotationComposer get questionId {
+    final $$QuestionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.questionId,
+      referencedTable: $db.questions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$QuestionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.questions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PapersTableAnnotationComposer get paperId {
+    final $$PapersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.paperId,
+      referencedTable: $db.papers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PapersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.papers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AttemptsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AttemptsTable,
+          Attempt,
+          $$AttemptsTableFilterComposer,
+          $$AttemptsTableOrderingComposer,
+          $$AttemptsTableAnnotationComposer,
+          $$AttemptsTableCreateCompanionBuilder,
+          $$AttemptsTableUpdateCompanionBuilder,
+          (Attempt, $$AttemptsTableReferences),
+          Attempt,
+          PrefetchHooks Function({bool questionId, bool paperId})
+        > {
+  $$AttemptsTableTableManager(_$AppDatabase db, $AttemptsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AttemptsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AttemptsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AttemptsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> questionId = const Value.absent(),
+                Value<int?> paperId = const Value.absent(),
+                Value<int> userAnswer = const Value.absent(),
+                Value<bool> isCorrect = const Value.absent(),
+                Value<int> timeSpentMs = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => AttemptsCompanion(
+                id: id,
+                questionId: questionId,
+                paperId: paperId,
+                userAnswer: userAnswer,
+                isCorrect: isCorrect,
+                timeSpentMs: timeSpentMs,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int questionId,
+                Value<int?> paperId = const Value.absent(),
+                required int userAnswer,
+                required bool isCorrect,
+                required int timeSpentMs,
+                required DateTime createdAt,
+              }) => AttemptsCompanion.insert(
+                id: id,
+                questionId: questionId,
+                paperId: paperId,
+                userAnswer: userAnswer,
+                isCorrect: isCorrect,
+                timeSpentMs: timeSpentMs,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AttemptsTable, Attempt>(table),
+                  $$AttemptsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({questionId = false, paperId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (questionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.questionId,
+                        referencedTable: $$AttemptsTableReferences
+                            ._questionIdTable(db),
+                        referencedColumn: $$AttemptsTableReferences
+                            ._questionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (paperId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.paperId,
+                        referencedTable: $$AttemptsTableReferences
+                            ._paperIdTable(db),
+                        referencedColumn: $$AttemptsTableReferences
+                            ._paperIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AttemptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AttemptsTable,
+      Attempt,
+      $$AttemptsTableFilterComposer,
+      $$AttemptsTableOrderingComposer,
+      $$AttemptsTableAnnotationComposer,
+      $$AttemptsTableCreateCompanionBuilder,
+      $$AttemptsTableUpdateCompanionBuilder,
+      (Attempt, $$AttemptsTableReferences),
+      Attempt,
+      PrefetchHooks Function({bool questionId, bool paperId})
     >;
 typedef $$MaterialDocsTableCreateCompanionBuilder =
     MaterialDocsCompanion Function({
@@ -7553,6 +8655,8 @@ class $AppDatabaseManager {
       $$PapersTableTableManager(_db, _db.papers);
   $$PaperQuestionsTableTableManager get paperQuestions =>
       $$PaperQuestionsTableTableManager(_db, _db.paperQuestions);
+  $$AttemptsTableTableManager get attempts =>
+      $$AttemptsTableTableManager(_db, _db.attempts);
   $$MaterialDocsTableTableManager get materialDocs =>
       $$MaterialDocsTableTableManager(_db, _db.materialDocs);
   $$UserConfigsTableTableManager get userConfigs =>

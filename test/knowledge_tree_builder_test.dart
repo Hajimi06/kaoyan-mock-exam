@@ -47,6 +47,8 @@ class _FakeRepo implements GenerationRepository {
   Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex) async {}
   @override
   Future<List<QuestionData>> getPaperQuestions(int paperId) async => [];
+  @override
+  Future<void> insertAttempt(AttemptData a) async {}
 }
 
 void main() {
