@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../services/generation_service.dart';
+import '../services/knowledge_tree_builder.dart';
+import '../services/llm_client.dart';
+import '../services/material_parser.dart';
+import '../services/question_matcher.dart';
+import '../services/weight_calculator.dart';
+import 'providers.dart';
+
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final _endpoint = TextEditingController(text: 'https://api.deepseek.com/v1');
+  final _key = TextEditingController();
+  final _model = TextEditingController(text: 'deepseek-chat');
+  final _syllabus = TextEditingController();
+  final _questions = TextEditingController();
+  String _status = '';
+
+  Future<void> _run() async {
+    setState(() => _status = '开始…');
+    final repo = ref.read(repoProvider);
+    final llm = OpenAICompatibleClient(
+        endpoint: _endpoint.text, apiKey: _key.text, model: _model.text);
+
+    try {
+      await KnowledgeTreeBuilder(llm: llm, repo: repo)
+          .build(examId: 1, syllabusText: _syllabus.text);
+      setState(() => _status = '知识点分类完成，匹配真题…');
+
+      final kps = await repo.getAllKnowledgePoints(1);
+      final matcher = QuestionMatcher(llm: llm);
+      final qs = parseQuestions(_questions.text, moduleId: 1);
+      for (final q in qs) {
+        final qid = await repo.insertQuestion(q);
+        final kpId = await matcher.match(question: q, knowledgePoints: kps);
+        await repo.updateQuestionKnowledgePoint(qid, kpId);
+      }
+      setState(() => _status = '匹配完成，计算权重…');
+
+      final counts = await repo.getQuestionCountsByKnowledgePoint(1);
+      final weights = computeWeights(counts);
+      for (final e in weights.entries) {
+        await repo.updateKnowledgePointWeight(e.key, e.value);
+      }
+      setState(() => _status = '权重完成，生成模拟卷…');
+
+      final service = GenerationService(repo: repo, llm: llm);
+      final paperId = await service.generatePaper(
+          examId: 1, title: '模拟卷 ${DateTime.now().millisecondsSinceEpoch}');
+      final paperQs = await repo.getPaperQuestions(paperId);
+      setState(() => _status = '完成，共 ${paperQs.length} 题');
+    } catch (e) {
+      setState(() => _status = '失败：$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('专业课模拟卷生成')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        TextField(controller: _endpoint, decoration: const InputDecoration(labelText: 'Endpoint')),
+        TextField(controller: _key, decoration: const InputDecoration(labelText: 'API Key'), obscureText: true),
+        TextField(controller: _model, decoration: const InputDecoration(labelText: 'Model')),
+        const Divider(height: 32),
+        TextField(controller: _syllabus, maxLines: 5, decoration: const InputDecoration(labelText: '大纲文本')),
+        const SizedBox(height: 8),
+        TextField(controller: _questions, maxLines: 8, decoration: const InputDecoration(labelText: '真题文本')),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: _run, child: const Text('生成模拟卷')),
+        const SizedBox(height: 16),
+        Text(_status),
+      ]),
+    );
+  }
+}
