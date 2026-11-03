@@ -24,6 +24,12 @@ abstract class GenerationRepository {
   Future<void> insertAttempt(AttemptData a);
   Future<List<QuestionData>> getWrongQuestions();
   Future<List<KpAccuracy>> getKnowledgePointAccuracy(int examId);
+  Future<List<ChapterInfo>> getChapters(int examId);
+  Future<int> addKnowledgePoint(int chapterId, String name);
+  Future<void> renameKnowledgePoint(int kpId, String name);
+  Future<void> deleteKnowledgePoint(int kpId);
+  Future<List<QuestionData>> getAllQuestions(int examId);
+  Future<void> deleteQuestion(int questionId);
 }
 
 class DriftGenerationRepository implements GenerationRepository {
@@ -249,6 +255,53 @@ class DriftGenerationRepository implements GenerationRepository {
               correct: e.value.correct,
             ))
         .toList();
+  }
+
+  @override
+  Future<List<ChapterInfo>> getChapters(int examId) async {
+    final rows = await (db.select(db.chapters).join([
+      innerJoin(db.modules, db.modules.id.equalsExp(db.chapters.moduleId)),
+    ])
+          ..where(db.modules.examId.equals(examId))
+          ..orderBy([OrderingTerm.asc(db.chapters.orderIndex)]))
+        .get();
+    return rows.map((r) {
+      final c = r.readTable(db.chapters);
+      return ChapterInfo(id: c.id, moduleId: c.moduleId, name: c.name, orderIndex: c.orderIndex);
+    }).toList();
+  }
+
+  @override
+  Future<int> addKnowledgePoint(int chapterId, String name) async {
+    return db.into(db.knowledgePoints).insert(KnowledgePointsCompanion.insert(
+        chapterId: chapterId, name: name, weight: const Value(1.0)));
+  }
+
+  @override
+  Future<void> renameKnowledgePoint(int kpId, String name) async {
+    await (db.update(db.knowledgePoints)..where((t) => t.id.equals(kpId)))
+        .write(KnowledgePointsCompanion(name: Value(name)));
+  }
+
+  @override
+  Future<void> deleteKnowledgePoint(int kpId) async {
+    await (db.delete(db.knowledgePoints)..where((t) => t.id.equals(kpId))).go();
+  }
+
+  @override
+  Future<List<QuestionData>> getAllQuestions(int examId) async {
+    final rows = await (db.select(db.questions).join([
+      innerJoin(db.modules, db.modules.id.equalsExp(db.questions.moduleId)),
+    ])
+          ..where(db.modules.examId.equals(examId))
+          ..orderBy([OrderingTerm.desc(db.questions.id)]))
+        .get();
+    return rows.map((r) => _toQuestion(r.readTable(db.questions))).toList();
+  }
+
+  @override
+  Future<void> deleteQuestion(int questionId) async {
+    await (db.delete(db.questions)..where((t) => t.id.equals(questionId))).go();
   }
 
   QuestionData _toQuestion(dynamic q) => QuestionData(

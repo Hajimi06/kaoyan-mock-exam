@@ -7,7 +7,9 @@ import '../services/material_parser.dart';
 import '../services/question_matcher.dart';
 import '../services/weight_calculator.dart';
 import 'analysis_screen.dart';
+import 'knowledge_tree_screen.dart';
 import 'practice_screen.dart';
+import 'question_bank_screen.dart';
 import 'providers.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -82,7 +84,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: const Text('专业课模拟卷生成'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.account_tree),
+            tooltip: '知识体系',
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const KnowledgeTreeScreen())),
+          ),
+          IconButton(
+            icon: const Icon(Icons.list),
+            tooltip: '题库',
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const QuestionBankScreen())),
+          ),
+          IconButton(
             icon: const Icon(Icons.assessment),
+            tooltip: '记录与分析',
             onPressed: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const AnalysisScreen())),
           ),

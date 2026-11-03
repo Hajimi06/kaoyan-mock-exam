@@ -39,6 +39,14 @@ class KnowledgePointInfo {
   KnowledgePointInfo({required this.id, required this.chapterId, required this.name, required this.weight});
 }
 
+class ChapterInfo {
+  final int id;
+  final int moduleId;
+  final String name;
+  final int orderIndex;
+  ChapterInfo({required this.id, required this.moduleId, required this.name, required this.orderIndex});
+}
+
 class SyllabusItemInfo {
   final int id;
   final int knowledgePointId;
