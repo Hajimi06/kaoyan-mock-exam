@@ -24,6 +24,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _run() async {
     setState(() => _status = '开始…');
+    _toast('开始生成，请稍候…');
     final repo = ref.read(repoProvider);
     final llm = OpenAICompatibleClient(
         endpoint: _endpoint.text, apiKey: _key.text, model: _model.text);
@@ -54,10 +55,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final paperId = await service.generatePaper(
           examId: 1, title: '模拟卷 ${DateTime.now().millisecondsSinceEpoch}');
       final paperQs = await repo.getPaperQuestions(paperId);
-      setState(() => _status = '完成，共 ${paperQs.length} 题');
+      if (mounted) setState(() => _status = '完成，共 ${paperQs.length} 题');
+      _toast('完成，共 ${paperQs.length} 题');
     } catch (e) {
-      setState(() => _status = '失败：$e');
+      if (mounted) setState(() => _status = '失败：$e');
+      _toast('失败：$e');
     }
+  }
+
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
