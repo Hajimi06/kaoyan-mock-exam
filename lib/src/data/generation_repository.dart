@@ -1,0 +1,199 @@
+import 'dart:convert';
+import 'package:drift/drift.dart';
+import '../models/models.dart';
+import 'database.dart';
+
+abstract class GenerationRepository {
+  Future<ExamConfig> getExamConfig(int examId);
+  Future<List<ModuleInfo>> getModules(int examId);
+  Future<List<KnowledgePointInfo>> getKnowledgePoints(int moduleId);
+  Future<List<KnowledgePointInfo>> getAllKnowledgePoints(int examId);
+  Future<List<SyllabusItemInfo>> getSyllabus(int knowledgePointId);
+  Future<List<QuestionData>> getRealQuestions(int knowledgePointId, {int limit = 2});
+  Future<List<QuestionData>> getQuestionsWithoutKnowledgePoint(int examId);
+
+  Future<void> insertKnowledgeTree(int examId, KnowledgeTreeData tree);
+  Future<int> insertQuestion(QuestionData q);
+  Future<void> updateQuestionKnowledgePoint(int questionId, int kpId);
+  Future<Map<int, int>> getQuestionCountsByKnowledgePoint(int examId);
+  Future<void> updateKnowledgePointWeight(int kpId, double weight);
+
+  Future<int> insertPaper(PaperData p);
+  Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex);
+  Future<List<QuestionData>> getPaperQuestions(int paperId);
+}
+
+class DriftGenerationRepository implements GenerationRepository {
+  final AppDatabase db;
+  DriftGenerationRepository(this.db);
+
+  @override
+  Future<ExamConfig> getExamConfig(int examId) async {
+    final r = await (db.select(db.exams)..where((t) => t.id.equals(examId))).getSingle();
+    return ExamConfig.fromRow({
+      'id': r.id, 'name': r.name,
+      'questionTypes': r.questionTypes, 'distribution': r.distribution,
+      'promptTemplate': r.promptTemplate,
+    });
+  }
+
+  @override
+  Future<List<ModuleInfo>> getModules(int examId) async {
+    final rows = await (db.select(db.modules)
+          ..where((t) => t.examId.equals(examId))
+          ..orderBy([(t) => OrderingTerm.asc(t.orderIndex)]))
+        .get();
+    return rows.map((r) => ModuleInfo(id: r.id, name: r.name, orderIndex: r.orderIndex)).toList();
+  }
+
+  @override
+  Future<List<KnowledgePointInfo>> getKnowledgePoints(int moduleId) async {
+    final rows = await (db.select(db.knowledgePoints).join([
+      innerJoin(db.chapters, db.chapters.id.equalsExp(db.knowledgePoints.chapterId)),
+    ])..where(db.chapters.moduleId.equals(moduleId)))
+        .get();
+    return rows.map((r) {
+      final k = r.readTable(db.knowledgePoints);
+      return KnowledgePointInfo(id: k.id, chapterId: k.chapterId, name: k.name, weight: k.weight);
+    }).toList();
+  }
+
+  @override
+  Future<List<KnowledgePointInfo>> getAllKnowledgePoints(int examId) async {
+    final rows = await (db.select(db.knowledgePoints).join([
+      innerJoin(db.chapters, db.chapters.id.equalsExp(db.knowledgePoints.chapterId)),
+      innerJoin(db.modules, db.modules.id.equalsExp(db.chapters.moduleId)),
+    ])..where(db.modules.examId.equals(examId)))
+        .get();
+    return rows.map((r) {
+      final k = r.readTable(db.knowledgePoints);
+      return KnowledgePointInfo(id: k.id, chapterId: k.chapterId, name: k.name, weight: k.weight);
+    }).toList();
+  }
+
+  @override
+  Future<List<SyllabusItemInfo>> getSyllabus(int knowledgePointId) async {
+    final rows = await (db.select(db.syllabusItems)
+          ..where((t) => t.knowledgePointId.equals(knowledgePointId)))
+        .get();
+    return rows.map((r) => SyllabusItemInfo(
+        id: r.id, knowledgePointId: r.knowledgePointId,
+        requirement: r.requirement, content: r.content)).toList();
+  }
+
+  @override
+  Future<List<QuestionData>> getRealQuestions(int knowledgePointId, {int limit = 2}) async {
+    final rows = await (db.select(db.questions)
+          ..where((t) => t.knowledgePointId.equals(knowledgePointId) & t.source.equals('real'))
+          ..limit(limit))
+        .get();
+    return rows.map(_toQuestion).toList();
+  }
+
+  @override
+  Future<List<QuestionData>> getQuestionsWithoutKnowledgePoint(int examId) async {
+    final rows = await (db.select(db.questions).join([
+      innerJoin(db.modules, db.modules.id.equalsExp(db.questions.moduleId)),
+    ])..where(db.questions.knowledgePointId.isNull() & db.modules.examId.equals(examId)))
+        .get();
+    return rows.map((r) => _toQuestion(r.readTable(db.questions))).toList();
+  }
+
+  @override
+  Future<void> insertKnowledgeTree(int examId, KnowledgeTreeData tree) async {
+    await db.transaction(() async {
+      var mOrder = 1;
+      for (final m in tree.modules) {
+        final moduleId = await db.into(db.modules).insert(
+            ModulesCompanion.insert(examId: examId, name: m.name, orderIndex: mOrder++));
+        var cOrder = 1;
+        for (final c in m.chapters) {
+          final chapterId = await db.into(db.chapters).insert(
+              ChaptersCompanion.insert(moduleId: moduleId, name: c.name, orderIndex: cOrder++));
+          for (final k in c.knowledgePoints) {
+            final kpId = await db.into(db.knowledgePoints).insert(
+                KnowledgePointsCompanion.insert(chapterId: chapterId, name: k.name, weight: const Value(1.0)));
+            for (final s in k.syllabus) {
+              await db.into(db.syllabusItems).insert(SyllabusItemsCompanion.insert(
+                  knowledgePointId: kpId, requirement: s.requirement, content: s.content));
+            }
+          }
+        }
+      }
+    });
+  }
+
+  @override
+  Future<int> insertQuestion(QuestionData q) async {
+    return db.into(db.questions).insert(QuestionsCompanion.insert(
+      moduleId: q.moduleId,
+      chapterId: Value(q.chapterId),
+      knowledgePointId: Value(q.knowledgePointId),
+      stem: q.stem,
+      optionsJson: jsonEncode(q.options),
+      answerIndex: q.answerIndex,
+      explanation: q.explanation,
+      source: q.source,
+      difficulty: q.difficulty,
+      hasFigure: Value(q.hasFigure),
+    ));
+  }
+
+  @override
+  Future<void> updateQuestionKnowledgePoint(int questionId, int kpId) async {
+    await (db.update(db.questions)..where((t) => t.id.equals(questionId)))
+        .write(QuestionsCompanion(knowledgePointId: Value(kpId)));
+  }
+
+  @override
+  Future<Map<int, int>> getQuestionCountsByKnowledgePoint(int examId) async {
+    final rows = await (db.select(db.questions).join([
+      innerJoin(db.modules, db.modules.id.equalsExp(db.questions.moduleId)),
+    ])..where(db.questions.source.equals('real') & db.modules.examId.equals(examId)))
+        .get();
+    final map = <int, int>{};
+    for (final r in rows) {
+      final q = r.readTable(db.questions);
+      final kp = q.knowledgePointId;
+      if (kp != null) map[kp] = (map[kp] ?? 0) + 1;
+    }
+    return map;
+  }
+
+  @override
+  Future<void> updateKnowledgePointWeight(int kpId, double weight) async {
+    await (db.update(db.knowledgePoints)..where((t) => t.id.equals(kpId)))
+        .write(KnowledgePointsCompanion(weight: Value(weight)));
+  }
+
+  @override
+  Future<int> insertPaper(PaperData p) async {
+    return db.into(db.papers).insert(PapersCompanion.insert(
+      examId: p.examId, title: p.title, createdAt: DateTime.now(), status: p.status));
+  }
+
+  @override
+  Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex) async {
+    await db.into(db.paperQuestions).insert(PaperQuestionsCompanion.insert(
+      paperId: paperId, questionId: questionId, orderIndex: orderIndex));
+  }
+
+  @override
+  Future<List<QuestionData>> getPaperQuestions(int paperId) async {
+    final rows = await (db.select(db.paperQuestions).join([
+      innerJoin(db.questions, db.questions.id.equalsExp(db.paperQuestions.questionId)),
+    ])
+          ..where(db.paperQuestions.paperId.equals(paperId))
+          ..orderBy([OrderingTerm.asc(db.paperQuestions.orderIndex)]))
+        .get();
+    return rows.map((r) => _toQuestion(r.readTable(db.questions))).toList();
+  }
+
+  QuestionData _toQuestion(dynamic q) => QuestionData(
+        id: q.id, moduleId: q.moduleId, chapterId: q.chapterId,
+        knowledgePointId: q.knowledgePointId, stem: q.stem,
+        options: (jsonDecode(q.optionsJson) as List).cast<String>(),
+        answerIndex: q.answerIndex, explanation: q.explanation,
+        source: q.source, difficulty: q.difficulty, hasFigure: q.hasFigure,
+      );
+}

@@ -1,0 +1,181 @@
+import 'dart:convert';
+
+class ExamConfig {
+  final int id;
+  final String name;
+  final List<String> questionTypes;
+  final Map<String, int> distribution; // 模块名 -> 题数；空 = 由权重推导
+  final String promptTemplate;
+  ExamConfig({
+    required this.id,
+    required this.name,
+    required this.questionTypes,
+    required this.distribution,
+    required this.promptTemplate,
+  });
+
+  factory ExamConfig.fromRow(Map<String, dynamic> row) => ExamConfig(
+        id: row['id'] as int,
+        name: row['name'] as String,
+        questionTypes: (jsonDecode(row['questionTypes'] as String) as List).cast<String>(),
+        distribution: (jsonDecode(row['distribution'] as String) as Map)
+            .map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
+        promptTemplate: row['promptTemplate'] as String,
+      );
+}
+
+class ModuleInfo {
+  final int id;
+  final String name;
+  final int orderIndex;
+  ModuleInfo({required this.id, required this.name, required this.orderIndex});
+}
+
+class KnowledgePointInfo {
+  final int id;
+  final int chapterId;
+  final String name;
+  final double weight;
+  KnowledgePointInfo({required this.id, required this.chapterId, required this.name, required this.weight});
+}
+
+class SyllabusItemInfo {
+  final int id;
+  final int knowledgePointId;
+  final String requirement;
+  final String content;
+  SyllabusItemInfo({
+    required this.id,
+    required this.knowledgePointId,
+    required this.requirement,
+    required this.content,
+  });
+}
+
+class QuestionData {
+  final int? id;
+  final int moduleId;
+  final int? chapterId;
+  final int? knowledgePointId;
+  final String stem;
+  final List<String> options;
+  final int answerIndex;
+  final String explanation;
+  final String source;      // real | generated
+  final String difficulty;  // easy | medium | hard
+  final bool hasFigure;
+  QuestionData({
+    this.id,
+    required this.moduleId,
+    this.chapterId,
+    this.knowledgePointId,
+    required this.stem,
+    required this.options,
+    required this.answerIndex,
+    required this.explanation,
+    required this.source,
+    required this.difficulty,
+    this.hasFigure = false,
+  });
+}
+
+class PaperData {
+  final int? id;
+  final int examId;
+  final String title;
+  final String status;
+  PaperData({this.id, required this.examId, required this.title, required this.status});
+}
+
+class GenerationTarget {
+  final int moduleId;
+  final String moduleName;
+  final int knowledgePointId;
+  final String knowledgePointName;
+  final int count;
+  GenerationTarget({
+    required this.moduleId,
+    required this.moduleName,
+    required this.knowledgePointId,
+    required this.knowledgePointName,
+    required this.count,
+  });
+}
+
+/// LLM 生成题目的 JSON 模型。
+class GeneratedQuestion {
+  final String stem;
+  final List<String> options;
+  final int answerIndex;
+  final String explanation;
+  final String difficulty;
+  GeneratedQuestion({
+    required this.stem,
+    required this.options,
+    required this.answerIndex,
+    required this.explanation,
+    required this.difficulty,
+  });
+  factory GeneratedQuestion.fromJson(Map<String, dynamic> j) => GeneratedQuestion(
+        stem: j['stem'] as String,
+        options: (j['options'] as List).cast<String>(),
+        answerIndex: (j['answer'] as num).toInt(),
+        explanation: j['explanation'] as String? ?? '',
+        difficulty: j['difficulty'] as String? ?? 'medium',
+      );
+}
+
+/// LLM 生成知识点树的 JSON 模型（大纲 → 知识点分类）。
+class KnowledgeTreeData {
+  final List<KtModule> modules;
+  KnowledgeTreeData(this.modules);
+  factory KnowledgeTreeData.fromJson(Map<String, dynamic> j) => KnowledgeTreeData(
+        (j['modules'] as List)
+            .map((m) => KtModule.fromJson(m as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class KtModule {
+  final String name;
+  final List<KtChapter> chapters;
+  KtModule(this.name, this.chapters);
+  factory KtModule.fromJson(Map<String, dynamic> j) => KtModule(
+        j['name'] as String,
+        (j['chapters'] as List).map((c) => KtChapter.fromJson(c as Map<String, dynamic>)).toList(),
+      );
+}
+
+class KtChapter {
+  final String name;
+  final List<KtKnowledgePoint> knowledgePoints;
+  KtChapter(this.name, this.knowledgePoints);
+  factory KtChapter.fromJson(Map<String, dynamic> j) => KtChapter(
+        j['name'] as String,
+        (j['knowledge_points'] as List)
+            .map((k) => KtKnowledgePoint.fromJson(k as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class KtKnowledgePoint {
+  final String name;
+  final List<KtSyllabusItem> syllabus;
+  KtKnowledgePoint(this.name, this.syllabus);
+  factory KtKnowledgePoint.fromJson(Map<String, dynamic> j) => KtKnowledgePoint(
+        j['name'] as String,
+        (j['syllabus'] as List)
+            .map((s) => KtSyllabusItem.fromJson(s as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class KtSyllabusItem {
+  final String requirement;
+  final String content;
+  KtSyllabusItem(this.requirement, this.content);
+  factory KtSyllabusItem.fromJson(Map<String, dynamic> j) => KtSyllabusItem(
+        j['requirement'] as String? ?? '了解',
+        j['content'] as String,
+      );
+}
