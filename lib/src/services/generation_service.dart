@@ -2,6 +2,7 @@ import 'dart:convert';
 import '../data/generation_repository.dart';
 import '../models/models.dart';
 import 'llm_client.dart';
+import 'material_search.dart';
 import 'paper_planner.dart';
 import 'prompt_builder.dart';
 import 'question_reviewer.dart';
@@ -30,6 +31,7 @@ class GenerationService {
     final paperId = await repo.insertPaper(
         PaperData(examId: examId, title: title, status: 'generating'));
 
+    final materials = await repo.getAllMaterialTexts();
     var order = 1;
     for (final target in targets) {
       final syllabus = await repo.getSyllabus(target.knowledgePointId);
@@ -37,6 +39,8 @@ class GenerationService {
       final syllabusText = syllabus.map((s) => '[${s.requirement}] ${s.content}').join('\n');
       final examplesText = examples.map((q) =>
           '题干：${q.stem}\n选项：${q.options.join('；')}\n答案：${q.options[q.answerIndex]}\n解析：${q.explanation}').join('\n\n');
+      final materialChunks = searchRelevantChunks(materials, target.knowledgePointName);
+      final materialsText = materialChunks.join('\n\n');
       final prompt = buildPrompt(
         template: exam.promptTemplate,
         subjectName: target.moduleName,
@@ -44,6 +48,7 @@ class GenerationService {
         structure: exam.distribution.entries.map((e) => '${e.key}:${e.value}题').join('，'),
         syllabus: syllabusText,
         examples: examplesText,
+        materials: materialsText,
       );
 
       for (var i = 0; i < target.count; i++) {

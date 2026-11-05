@@ -30,6 +30,8 @@ abstract class GenerationRepository {
   Future<void> deleteKnowledgePoint(int kpId);
   Future<List<QuestionData>> getAllQuestions(int examId);
   Future<void> deleteQuestion(int questionId);
+  Future<int> insertMaterial(String title, String rawText);
+  Future<List<String>> getAllMaterialTexts();
 }
 
 class DriftGenerationRepository implements GenerationRepository {
@@ -302,6 +304,21 @@ class DriftGenerationRepository implements GenerationRepository {
   @override
   Future<void> deleteQuestion(int questionId) async {
     await (db.delete(db.questions)..where((t) => t.id.equals(questionId))).go();
+  }
+
+  @override
+  Future<int> insertMaterial(String title, String rawText) async {
+    return db.into(db.materialDocs).insert(MaterialDocsCompanion.insert(
+          title: title,
+          rawText: rawText,
+          parsedStatus: 'raw',
+        ));
+  }
+
+  @override
+  Future<List<String>> getAllMaterialTexts() async {
+    final rows = await (db.select(db.materialDocs)..where((t) => t.parsedStatus.equals('raw'))).get();
+    return rows.map((r) => r.rawText).toList();
   }
 
   QuestionData _toQuestion(dynamic q) => QuestionData(

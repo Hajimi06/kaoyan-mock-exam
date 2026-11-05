@@ -24,6 +24,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _model = TextEditingController(text: 'deepseek-chat');
   final _syllabus = TextEditingController();
   final _questions = TextEditingController();
+  final _materials = TextEditingController();
   String _status = '';
 
   Future<void> _run() async {
@@ -34,6 +35,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         endpoint: _endpoint.text, apiKey: _key.text, model: _model.text);
 
     try {
+      if (_materials.text.trim().isNotEmpty) {
+        await repo.insertMaterial('参考资料', _materials.text.trim());
+      }
       await KnowledgeTreeBuilder(llm: llm, repo: repo)
           .build(examId: 1, syllabusText: _syllabus.text);
       setState(() => _status = '知识点分类完成，匹配真题…');
@@ -111,6 +115,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         TextField(controller: _syllabus, maxLines: 5, decoration: const InputDecoration(labelText: '大纲文本')),
         const SizedBox(height: 8),
         TextField(controller: _questions, maxLines: 8, decoration: const InputDecoration(labelText: '真题文本')),
+        const SizedBox(height: 8),
+        TextField(controller: _materials, maxLines: 5, decoration: const InputDecoration(labelText: '参考资料（可选）')),
         const SizedBox(height: 16),
         FilledButton(onPressed: _run, child: const Text('生成模拟卷')),
         const SizedBox(height: 16),
