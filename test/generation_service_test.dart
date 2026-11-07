@@ -74,6 +74,8 @@ class _FakeRepo implements GenerationRepository {
   @override
   Future<void> renameExam(int examId, String name) async {}
   @override
+  Future<int> copyExam(int sourceId, String newName) async => 0;
+  @override
   Future<ApiConfig> getApiConfig() async => ApiConfig.empty;
   @override
   Future<void> saveApiConfig(ApiConfig config) async {}

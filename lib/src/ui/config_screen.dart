@@ -29,6 +29,29 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
     });
   }
 
+  Future<void> _copy(ExamConfig e) async {
+    final nameCtrl = TextEditingController(text: '${e.name} 副本');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('复制配置'),
+        content: TextField(
+            controller: nameCtrl,
+            decoration: const InputDecoration(labelText: '新配置名'),
+            autofocus: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('复制')),
+        ],
+      ),
+    );
+    if (ok != true || nameCtrl.text.trim().isEmpty) return;
+    final repo = ref.read(repoProvider);
+    final id = await repo.copyExam(e.id, nameCtrl.text.trim());
+    ref.read(currentExamProvider.notifier).setExam(id);
+    await _load();
+  }
+
   Future<void> _rename(ExamConfig e) async {
     final nameCtrl = TextEditingController(text: e.name);
     final ok = await showDialog<bool>(
@@ -91,6 +114,9 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
                       title: Text(e.name),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (selected) const Icon(Icons.check_circle, color: Colors.green),
+                        IconButton(
+                            icon: const Icon(Icons.copy, size: 18),
+                            onPressed: () => _copy(e)),
                         IconButton(
                             icon: const Icon(Icons.edit, size: 18),
                             onPressed: () => _rename(e)),

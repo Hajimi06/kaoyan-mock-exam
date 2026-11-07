@@ -35,6 +35,7 @@ abstract class GenerationRepository {
   Future<List<ExamConfig>> getAllExams();
   Future<int> createExam(String name);
   Future<void> renameExam(int examId, String name);
+  Future<int> copyExam(int sourceId, String newName);
   Future<ApiConfig> getApiConfig();
   Future<void> saveApiConfig(ApiConfig config);
 }
@@ -350,6 +351,61 @@ class DriftGenerationRepository implements GenerationRepository {
   Future<void> renameExam(int examId, String name) async {
     await (db.update(db.exams)..where((t) => t.id.equals(examId)))
         .write(ExamsCompanion(name: Value(name)));
+  }
+
+  @override
+  Future<int> copyExam(int sourceId, String newName) async {
+    final src = await getExamConfig(sourceId);
+    final newId = await db.into(db.exams).insert(ExamsCompanion.insert(
+          name: newName,
+          questionTypes: jsonEncode(src.questionTypes),
+          distribution: jsonEncode(src.distribution),
+          promptTemplate: src.promptTemplate,
+        ));
+
+    final moduleIdMap = <int, int>{};
+    for (final m in await getModules(sourceId)) {
+      final newMid = await db.into(db.modules).insert(
+          ModulesCompanion.insert(examId: newId, name: m.name, orderIndex: m.orderIndex));
+      moduleIdMap[m.id] = newMid;
+    }
+
+    final chapterIdMap = <int, int>{};
+    for (final c in await getChapters(sourceId)) {
+      final newCid = await db.into(db.chapters).insert(ChaptersCompanion.insert(
+          moduleId: moduleIdMap[c.moduleId]!, name: c.name, orderIndex: c.orderIndex));
+      chapterIdMap[c.id] = newCid;
+    }
+
+    final kpIdMap = <int, int>{};
+    for (final kp in await getAllKnowledgePoints(sourceId)) {
+      final newKpId = await db.into(db.knowledgePoints).insert(KnowledgePointsCompanion.insert(
+          chapterId: chapterIdMap[kp.chapterId]!, name: kp.name, weight: Value(kp.weight)));
+      kpIdMap[kp.id] = newKpId;
+      for (final s in await getSyllabus(kp.id)) {
+        await db.into(db.syllabusItems).insert(SyllabusItemsCompanion.insert(
+            knowledgePointId: newKpId, requirement: s.requirement, content: s.content));
+      }
+    }
+
+    for (final q in await getAllQuestions(sourceId)) {
+      if (q.source != 'real') continue;
+      await db.into(db.questions).insert(QuestionsCompanion.insert(
+            moduleId: moduleIdMap[q.moduleId]!,
+            chapterId: Value(q.chapterId == null ? null : chapterIdMap[q.chapterId]),
+            knowledgePointId:
+                Value(q.knowledgePointId == null ? null : kpIdMap[q.knowledgePointId]),
+            stem: q.stem,
+            optionsJson: jsonEncode(q.options),
+            answerIndex: q.answerIndex,
+            explanation: q.explanation,
+            source: q.source,
+            difficulty: q.difficulty,
+            hasFigure: Value(q.hasFigure),
+          ));
+    }
+
+    return newId;
   }
 
   @override
