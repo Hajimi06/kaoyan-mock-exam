@@ -32,6 +32,8 @@ abstract class GenerationRepository {
   Future<void> deleteQuestion(int questionId);
   Future<int> insertMaterial(String title, String rawText);
   Future<List<String>> getAllMaterialTexts();
+  Future<List<ExamConfig>> getAllExams();
+  Future<int> createExam(String name);
 }
 
 class DriftGenerationRepository implements GenerationRepository {
@@ -319,6 +321,26 @@ class DriftGenerationRepository implements GenerationRepository {
   Future<List<String>> getAllMaterialTexts() async {
     final rows = await (db.select(db.materialDocs)..where((t) => t.parsedStatus.equals('raw'))).get();
     return rows.map((r) => r.rawText).toList();
+  }
+
+  @override
+  Future<List<ExamConfig>> getAllExams() async {
+    final rows = await (db.select(db.exams)..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+    return rows.map((r) => ExamConfig.fromRow({
+          'id': r.id, 'name': r.name,
+          'questionTypes': r.questionTypes, 'distribution': r.distribution,
+          'promptTemplate': r.promptTemplate,
+        })).toList();
+  }
+
+  @override
+  Future<int> createExam(String name) async {
+    return db.into(db.exams).insert(ExamsCompanion.insert(
+          name: name,
+          questionTypes: '["单选"]',
+          distribution: '{}',
+          promptTemplate: defaultPromptTemplate,
+        ));
   }
 
   QuestionData _toQuestion(dynamic q) => QuestionData(

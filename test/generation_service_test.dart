@@ -67,6 +67,10 @@ class _FakeRepo implements GenerationRepository {
   Future<int> insertMaterial(String title, String rawText) async => 0;
   @override
   Future<List<String>> getAllMaterialTexts() async => [];
+  @override
+  Future<List<ExamConfig>> getAllExams() async => [];
+  @override
+  Future<int> createExam(String name) async => 0;
 }
 
 class _FakeLLM implements LLMClient {
