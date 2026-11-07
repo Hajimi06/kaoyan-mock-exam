@@ -33,18 +33,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final repo = ref.read(repoProvider);
     final llm = OpenAICompatibleClient(
         endpoint: _endpoint.text, apiKey: _key.text, model: _model.text);
+    final examId = ref.read(currentExamProvider);
 
     try {
       if (_materials.text.trim().isNotEmpty) {
         await repo.insertMaterial('参考资料', _materials.text.trim());
       }
       await KnowledgeTreeBuilder(llm: llm, repo: repo)
-          .build(examId: 1, syllabusText: _syllabus.text);
+          .build(examId: examId, syllabusText: _syllabus.text);
       setState(() => _status = '知识点分类完成，匹配真题…');
 
-      final kps = await repo.getAllKnowledgePoints(1);
+      final kps = await repo.getAllKnowledgePoints(examId);
+      final modules = await repo.getModules(examId);
+      final moduleId = modules.isNotEmpty ? modules.first.id : 1;
       final matcher = QuestionMatcher(llm: llm);
-      final qs = parseQuestions(_questions.text, moduleId: 1);
+      final qs = parseQuestions(_questions.text, moduleId: moduleId);
       for (final q in qs) {
         final qid = await repo.insertQuestion(q);
         final kpId = await matcher.match(question: q, knowledgePoints: kps);
@@ -52,7 +55,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
       setState(() => _status = '匹配完成，计算权重…');
 
-      final counts = await repo.getQuestionCountsByKnowledgePoint(1);
+      final counts = await repo.getQuestionCountsByKnowledgePoint(examId);
       final weights = computeWeights(counts);
       for (final e in weights.entries) {
         await repo.updateKnowledgePointWeight(e.key, e.value);
@@ -61,7 +64,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
       final service = GenerationService(repo: repo, llm: llm);
       final title = '模拟卷 ${DateTime.now().millisecondsSinceEpoch}';
-      final paperId = await service.generatePaper(examId: 1, title: title);
+      final paperId = await service.generatePaper(examId: examId, title: title);
       final paperQs = await repo.getPaperQuestions(paperId);
       if (mounted) setState(() => _status = '完成，共 ${paperQs.length} 题');
       _toast('完成，共 ${paperQs.length} 题');

@@ -23,9 +23,10 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
 
   Future<void> _load() async {
     final repo = ref.read(repoProvider);
-    final modules = await repo.getModules(1);
-    final chapters = await repo.getChapters(1);
-    final kps = await repo.getAllKnowledgePoints(1);
+    final examId = ref.read(currentExamProvider);
+    final modules = await repo.getModules(examId);
+    final chapters = await repo.getChapters(examId);
+    final kps = await repo.getAllKnowledgePoints(examId);
     if (!mounted) return;
     setState(() {
       _modules = modules;

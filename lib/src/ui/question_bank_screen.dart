@@ -21,7 +21,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
 
   Future<void> _load() async {
     final repo = ref.read(repoProvider);
-    final qs = await repo.getAllQuestions(1);
+    final examId = ref.read(currentExamProvider);
+    final qs = await repo.getAllQuestions(examId);
     if (!mounted) return;
     setState(() {
       _questions = qs;

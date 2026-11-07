@@ -6,6 +6,15 @@ final databaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
 final repoProvider = Provider<GenerationRepository>(
     (ref) => DriftGenerationRepository(ref.watch(databaseProvider)));
 
+/// 当前选中的配置（examId）。默认 1（内置 408）。
+final currentExamProvider = NotifierProvider<CurrentExamNotifier, int>(CurrentExamNotifier.new);
+
+class CurrentExamNotifier extends Notifier<int> {
+  @override
+  int build() => 1;
+  void setExam(int id) => state = id;
+}
+
 /// 首次启动插入一条默认考试（408 示例）。需在 runApp 前 await 完成，避免竞态。
 Future<void> seedDefaultExam(AppDatabase db) async {
   final count = (await db.select(db.exams).get()).length;

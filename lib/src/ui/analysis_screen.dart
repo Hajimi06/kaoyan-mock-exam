@@ -21,8 +21,9 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
 
   Future<void> _load() async {
     final repo = ref.read(repoProvider);
+    final examId = ref.read(currentExamProvider);
     final wrong = await repo.getWrongQuestions();
-    final acc = await repo.getKnowledgePointAccuracy(1);
+    final acc = await repo.getKnowledgePointAccuracy(examId);
     setState(() {
       _wrong = wrong;
       _accuracy = acc;
