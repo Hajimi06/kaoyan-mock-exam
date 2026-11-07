@@ -29,6 +29,25 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
     });
   }
 
+  Future<void> _rename(ExamConfig e) async {
+    final nameCtrl = TextEditingController(text: e.name);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('重命名配置'),
+        content: TextField(controller: nameCtrl, autofocus: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('保存')),
+        ],
+      ),
+    );
+    if (ok != true || nameCtrl.text.trim().isEmpty) return;
+    final repo = ref.read(repoProvider);
+    await repo.renameExam(e.id, nameCtrl.text.trim());
+    await _load();
+  }
+
   Future<void> _create() async {
     final nameCtrl = TextEditingController();
     final ok = await showDialog<bool>(
@@ -70,9 +89,12 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
                     final selected = e.id == current;
                     return ListTile(
                       title: Text(e.name),
-                      trailing: selected
-                          ? const Icon(Icons.check_circle, color: Colors.green)
-                          : null,
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (selected) const Icon(Icons.check_circle, color: Colors.green),
+                        IconButton(
+                            icon: const Icon(Icons.edit, size: 18),
+                            onPressed: () => _rename(e)),
+                      ]),
                       onTap: () {
                         ref.read(currentExamProvider.notifier).setExam(e.id);
                         Navigator.pop(context);

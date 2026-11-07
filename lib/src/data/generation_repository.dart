@@ -34,6 +34,9 @@ abstract class GenerationRepository {
   Future<List<String>> getAllMaterialTexts();
   Future<List<ExamConfig>> getAllExams();
   Future<int> createExam(String name);
+  Future<void> renameExam(int examId, String name);
+  Future<ApiConfig> getApiConfig();
+  Future<void> saveApiConfig(ApiConfig config);
 }
 
 class DriftGenerationRepository implements GenerationRepository {
@@ -341,6 +344,36 @@ class DriftGenerationRepository implements GenerationRepository {
           distribution: '{}',
           promptTemplate: defaultPromptTemplate,
         ));
+  }
+
+  @override
+  Future<void> renameExam(int examId, String name) async {
+    await (db.update(db.exams)..where((t) => t.id.equals(examId)))
+        .write(ExamsCompanion(name: Value(name)));
+  }
+
+  @override
+  Future<ApiConfig> getApiConfig() async {
+    final rows = await db.select(db.userConfigs).get();
+    if (rows.isEmpty) return ApiConfig.empty;
+    final r = rows.first;
+    return ApiConfig(endpoint: r.endpoint, apiKey: r.apiKey, model: r.model);
+  }
+
+  @override
+  Future<void> saveApiConfig(ApiConfig config) async {
+    final rows = await db.select(db.userConfigs).get();
+    if (rows.isEmpty) {
+      await db.into(db.userConfigs).insert(UserConfigsCompanion.insert(
+          apiKey: config.apiKey, endpoint: config.endpoint, model: config.model));
+    } else {
+      await (db.update(db.userConfigs)..where((t) => t.id.equals(rows.first.id)))
+          .write(UserConfigsCompanion(
+        apiKey: Value(config.apiKey),
+        endpoint: Value(config.endpoint),
+        model: Value(config.model),
+      ));
+    }
   }
 
   QuestionData _toQuestion(dynamic q) => QuestionData(

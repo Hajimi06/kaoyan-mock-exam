@@ -11,6 +11,7 @@ import 'config_screen.dart';
 import 'knowledge_tree_screen.dart';
 import 'practice_screen.dart';
 import 'question_bank_screen.dart';
+import 'settings_screen.dart';
 import 'providers.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -20,22 +21,22 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  final _endpoint = TextEditingController(text: 'https://api.deepseek.com/v1');
-  final _key = TextEditingController();
-  final _model = TextEditingController(text: 'deepseek-chat');
   final _syllabus = TextEditingController();
   final _questions = TextEditingController();
   final _materials = TextEditingController();
   String _status = '';
 
-  OpenAICompatibleClient _buildLlm() => OpenAICompatibleClient(
-      endpoint: _endpoint.text, apiKey: _key.text, model: _model.text);
+  Future<OpenAICompatibleClient> _loadLlm() async {
+    final repo = ref.read(repoProvider);
+    final c = await repo.getApiConfig();
+    return OpenAICompatibleClient(endpoint: c.endpoint, apiKey: c.apiKey, model: c.model);
+  }
 
   Future<void> _import() async {
     setState(() => _status = '导入中…');
     _toast('开始导入…');
     final repo = ref.read(repoProvider);
-    final llm = _buildLlm();
+    final llm = await _loadLlm();
     final examId = ref.read(currentExamProvider);
 
     try {
@@ -93,7 +94,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _generate() async {
     setState(() => _status = '生成中…');
     final repo = ref.read(repoProvider);
-    final llm = _buildLlm();
+    final llm = await _loadLlm();
     final examId = ref.read(currentExamProvider);
 
     try {
@@ -150,13 +151,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onPressed: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const AnalysisScreen())),
           ),
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: '设置',
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          ),
         ],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        TextField(controller: _endpoint, decoration: const InputDecoration(labelText: 'Endpoint')),
-        TextField(controller: _key, decoration: const InputDecoration(labelText: 'API Key'), obscureText: true),
-        TextField(controller: _model, decoration: const InputDecoration(labelText: 'Model')),
-        const Divider(height: 32),
         TextField(controller: _syllabus, maxLines: 5, decoration: const InputDecoration(labelText: '大纲文本')),
         const SizedBox(height: 8),
         TextField(controller: _questions, maxLines: 8, decoration: const InputDecoration(labelText: '真题文本')),
