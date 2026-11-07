@@ -15,6 +15,12 @@ class CurrentExamNotifier extends Notifier<int> {
   void setExam(int id) => state = id;
 }
 
+final currentExamNameProvider = FutureProvider<String>((ref) async {
+  final examId = ref.watch(currentExamProvider);
+  final repo = ref.watch(repoProvider);
+  return (await repo.getExamConfig(examId)).name;
+});
+
 /// 首次启动插入一条默认考试（408 示例）。需在 runApp 前 await 完成，避免竞态。
 Future<void> seedDefaultExam(AppDatabase db) async {
   final count = (await db.select(db.exams).get()).length;

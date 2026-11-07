@@ -7,6 +7,7 @@ import '../services/material_parser.dart';
 import '../services/question_matcher.dart';
 import '../services/weight_calculator.dart';
 import 'analysis_screen.dart';
+import 'config_screen.dart';
 import 'knowledge_tree_screen.dart';
 import 'practice_screen.dart';
 import 'question_bank_screen.dart';
@@ -86,10 +87,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final examName = ref.watch(currentExamNameProvider).value ?? '专业课模拟卷生成';
     return Scaffold(
       appBar: AppBar(
-        title: const Text('专业课模拟卷生成'),
+        title: Text(examName),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.folder_open),
+            tooltip: '配置管理',
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const ConfigScreen())),
+          ),
           IconButton(
             icon: const Icon(Icons.account_tree),
             tooltip: '知识体系',
