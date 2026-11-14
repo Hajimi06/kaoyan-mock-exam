@@ -1,177 +1,67 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../services/generation_service.dart';
-import '../services/knowledge_tree_builder.dart';
-import '../services/llm_client.dart';
-import '../services/material_parser.dart';
-import '../services/question_matcher.dart';
-import '../services/weight_calculator.dart';
 import 'analysis_screen.dart';
 import 'config_screen.dart';
+import 'generated_screen.dart';
 import 'knowledge_tree_screen.dart';
-import 'practice_screen.dart';
+import 'paper_config_screen.dart';
 import 'question_bank_screen.dart';
 import 'settings_screen.dart';
 import 'providers.dart';
 
-class HomeScreen extends ConsumerStatefulWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
-  @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  final _syllabus = TextEditingController();
-  final _questions = TextEditingController();
-  final _materials = TextEditingController();
-  String _status = '';
-
-  Future<OpenAICompatibleClient> _loadLlm() async {
-    final repo = ref.read(repoProvider);
-    final c = await repo.getApiConfig();
-    return OpenAICompatibleClient(endpoint: c.endpoint, apiKey: c.apiKey, model: c.model);
-  }
-
-  Future<void> _import() async {
-    setState(() => _status = '导入中…');
-    _toast('开始导入…');
-    final repo = ref.read(repoProvider);
-    final llm = await _loadLlm();
-    final examId = ref.read(currentExamProvider);
-
-    try {
-      // 大纲 → 知识点树（已有则跳过，避免重复建树）
-      final hasTree = (await repo.getModules(examId)).isNotEmpty;
-      if (hasTree) {
-        _toast('当前配置已有知识点树，跳过大纲导入');
-      } else if (_syllabus.text.trim().isNotEmpty) {
-        await KnowledgeTreeBuilder(llm: llm, repo: repo)
-            .build(examId: examId, syllabusText: _syllabus.text);
-        setState(() => _status = '知识点树完成，导入真题…');
-      }
-
-      // 真题 → 匹配（按题干去重）
-      if (_questions.text.trim().isNotEmpty) {
-        final existing = (await repo.getAllQuestions(examId)).map((q) => q.stem).toSet();
-        final kps = await repo.getAllKnowledgePoints(examId);
-        final modules = await repo.getModules(examId);
-        final moduleId = modules.isNotEmpty ? modules.first.id : 1;
-        final matcher = QuestionMatcher(llm: llm);
-        final qs = parseQuestions(_questions.text, moduleId: moduleId);
-        var added = 0;
-        for (final q in qs) {
-          if (existing.contains(q.stem)) continue;
-          final qid = await repo.insertQuestion(q);
-          if (kps.isNotEmpty) {
-            final kpId = await matcher.match(question: q, knowledgePoints: kps);
-            await repo.updateQuestionKnowledgePoint(qid, kpId);
-          }
-          added++;
-        }
-        _toast('导入真题 $added 道（跳过 ${qs.length - added} 道重复）');
-      }
-
-      // 参考资料
-      if (_materials.text.trim().isNotEmpty) {
-        await repo.insertMaterial('参考资料', _materials.text.trim());
-      }
-
-      // 频率 → 权重
-      final counts = await repo.getQuestionCountsByKnowledgePoint(examId);
-      final weights = computeWeights(counts);
-      for (final e in weights.entries) {
-        await repo.updateKnowledgePointWeight(e.key, e.value);
-      }
-
-      if (mounted) setState(() => _status = '导入完成');
-      _toast('导入完成');
-    } catch (e) {
-      if (mounted) setState(() => _status = '失败：$e');
-      _toast('失败：$e');
-    }
-  }
-
-  Future<void> _generate() async {
-    setState(() => _status = '生成中…');
-    final repo = ref.read(repoProvider);
-    final llm = await _loadLlm();
-    final examId = ref.read(currentExamProvider);
-
-    try {
-      final service = GenerationService(repo: repo, llm: llm);
-      final title = '模拟卷 ${DateTime.now().millisecondsSinceEpoch}';
-      final paperId = await service.generatePaper(examId: examId, title: title);
-      final paperQs = await repo.getPaperQuestions(paperId);
-      if (mounted) setState(() => _status = '完成，共 ${paperQs.length} 题');
-      _toast('完成，共 ${paperQs.length} 题');
-      if (mounted) {
-        Navigator.push(context, MaterialPageRoute(
-          builder: (_) => PracticeScreen(paperId: paperId, title: title),
-        ));
-      }
-    } catch (e) {
-      if (mounted) setState(() => _status = '失败：$e');
-      _toast('失败：$e');
-    }
-  }
-
-  void _toast(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
 
   @override
-  Widget build(BuildContext context) {
-    final examName = ref.watch(currentExamNameProvider).value ?? '专业课模拟卷生成';
+  Widget build(BuildContext context, WidgetRef ref) {
+    final examName = ref.watch(currentExamNameProvider).value ?? '无';
     return Scaffold(
       appBar: AppBar(
-        title: Text(examName),
         actions: [
           IconButton(
             icon: const Icon(Icons.folder_open),
             tooltip: '配置管理',
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const ConfigScreen())),
-          ),
-          IconButton(
-            icon: const Icon(Icons.account_tree),
-            tooltip: '知识体系',
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const KnowledgeTreeScreen())),
-          ),
-          IconButton(
-            icon: const Icon(Icons.list),
-            tooltip: '题库',
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const QuestionBankScreen())),
-          ),
-          IconButton(
-            icon: const Icon(Icons.assessment),
-            tooltip: '记录与分析',
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const AnalysisScreen())),
+            onPressed: () => _push(context, const ConfigScreen()),
           ),
           IconButton(
             icon: const Icon(Icons.settings),
             tooltip: '设置',
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const SettingsScreen())),
+            onPressed: () => _push(context, const SettingsScreen()),
           ),
         ],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        TextField(controller: _syllabus, maxLines: 5, decoration: const InputDecoration(labelText: '大纲文本')),
-        const SizedBox(height: 8),
-        TextField(controller: _questions, maxLines: 8, decoration: const InputDecoration(labelText: '真题文本')),
-        const SizedBox(height: 8),
-        TextField(controller: _materials, maxLines: 5, decoration: const InputDecoration(labelText: '参考资料（可选）')),
+        Text('当前配置：$examName', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _import, child: const Text('导入资料')),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: _generate, child: const Text('生成模拟卷')),
-        const SizedBox(height: 16),
-        Text(_status),
+        _tile(context, ref, Icons.account_tree, '知识体系', '导入大纲、管理知识点树', const KnowledgeTreeScreen()),
+        _tile(context, ref, Icons.list, '真题库', '手动录入 / 导入 JSON / 管理真题', const QuestionBankScreen()),
+        _tile(context, ref, Icons.auto_awesome, '生成模拟卷', '按知识点与权重出题', const PaperConfigScreen()),
+        _tile(context, ref, Icons.history, '试卷', '历史试卷与生成题', const GeneratedScreen()),
+        _tile(context, ref, Icons.assessment, '记录与分析', '错题本、薄弱点、学习趋势', const AnalysisScreen()),
       ]),
+    );
+  }
+
+  void _push(BuildContext context, Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  Widget _tile(BuildContext context, WidgetRef ref, IconData icon, String title, String subtitle, Widget page) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          if (ref.read(currentExamProvider) <= 0) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('尚未选择配置')));
+            return;
+          }
+          _push(context, page);
+        },
+      ),
     );
   }
 }

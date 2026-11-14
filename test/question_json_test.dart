@@ -1,0 +1,52 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mock_exam/src/models/models.dart';
+import 'package:mock_exam/src/services/question_json.dart';
+
+void main() {
+  test('解析单选/多选/填空/解答', () {
+    const json = '''
+    {"questions":[
+      {"type":"单选","stem":"s1","options":["A","B","C","D"],"answer":0},
+      {"type":"多选","stem":"s2","options":["A","B","C","D"],"answer":[0,2]},
+      {"type":"填空","stem":"s3","answers":["后","先"]},
+      {"type":"解答","stem":"s4","answers":["(1) 答"]}
+    ]}
+    ''';
+    final qs = parseQuestionsJson(json, 1);
+    expect(qs, hasLength(4));
+    expect(qs[0].type, kQuestionTypeSingle);
+    expect(qs[0].answerIndex, 0);
+    expect(qs[1].type, kQuestionTypeMultiple);
+    expect(qs[1].answerJson, '[0,2]');
+    expect(qs[2].type, kQuestionTypeBlank);
+    expect(qs[2].answerJson, '["后","先"]');
+    expect(qs[3].type, kQuestionTypeAnswer);
+  });
+
+  test('模板可解析', () {
+    final qs = parseQuestionsJson(buildQuestionJsonTemplate(), 1);
+    expect(qs, hasLength(4));
+  });
+
+  test('解析 images 字段', () {
+    final qs = parseQuestionsJson(
+        '{"questions":[{"type":"单选","stem":"s","options":["A","B"],"answer":0,"images":["C:/a.png","C:/b.png"]}]}',
+        1);
+    expect(qs.single.images, ['C:/a.png', 'C:/b.png']);
+  });
+
+  test('非法题型抛异常', () {
+    expect(
+        () => parseQuestionsJson(
+            '{"questions":[{"type":"判断","stem":"s"}]}', 1),
+        throwsA(isA<FormatException>()));
+  });
+
+  test('单选 answer 越界抛异常', () {
+    expect(
+        () => parseQuestionsJson(
+            '{"questions":[{"type":"单选","stem":"s","options":["A","B"],"answer":5}]}',
+            1),
+        throwsA(isA<FormatException>()));
+  });
+}

@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/models.dart';
+import '../services/image_store.dart';
 import 'providers.dart';
 
 class PracticeScreen extends ConsumerStatefulWidget {
@@ -93,14 +95,25 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(q.stem, style: Theme.of(context).textTheme.titleMedium),
+          for (final img in q.images) ...[
+            const SizedBox(height: 8),
+            Image.file(File(ImageStore.resolve(img)), height: 200, fit: BoxFit.contain),
+          ],
           const SizedBox(height: 16),
-          for (var i = 0; i < q.options.length; i++)
-            RadioListTile<int>(
-              value: i,
-              groupValue: _selected,
-              onChanged: _submitted ? null : (v) => setState(() => _selected = v),
-              title: Text('${'ABCD'[i]}. ${q.options[i]}'),
-            ),
+          RadioGroup<int>(
+            groupValue: _selected,
+            onChanged: (v) {
+              if (v != null) setState(() => _selected = v);
+            },
+            child: Column(children: [
+              for (var i = 0; i < q.options.length; i++)
+                RadioListTile<int>(
+                  value: i,
+                  enabled: !_submitted,
+                  title: Text('${'ABCD'[i]}. ${q.options[i]}'),
+                ),
+            ]),
+          ),
           if (_submitted) ...[
             const Divider(),
             Text(

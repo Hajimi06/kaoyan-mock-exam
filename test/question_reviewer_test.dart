@@ -16,26 +16,24 @@ void main() {
     stem: '题干', options: ['A', 'B', 'C', 'D'], answerIndex: 0,
     explanation: '解析', difficulty: 'medium');
 
-  test('pass 为 true 时 fixed 为 null', () async {
+  test('pass 为 true', () async {
     final r = await QuestionReviewer(llm: _FakeLLM('{"pass":true,"issues":[]}'))
         .review(q: q, knowledgePointName: 'k', syllabusText: 's');
     expect(r.pass, isTrue);
-    expect(r.fixed, isNull);
+    expect(r.issues, isEmpty);
   });
 
-  test('pass 为 false 且带修正版', () async {
-    final r = await QuestionReviewer(llm: _FakeLLM(
-            '{"pass":false,"issues":["答案错误"],"fixed":{"stem":"修正题干","options":["1","2","3","4"],"answer":1,"explanation":"x","difficulty":"medium"}}'))
+  test('pass 为 false 且带 issues', () async {
+    final r = await QuestionReviewer(llm: _FakeLLM('{"pass":false,"issues":["答案错误"]}'))
         .review(q: q, knowledgePointName: 'k', syllabusText: 's');
     expect(r.pass, isFalse);
     expect(r.issues, contains('答案错误'));
-    expect(r.fixed, isNotNull);
-    expect(r.fixed!.stem, '修正题干');
   });
 
-  test('fixed 字段非法时忽略', () async {
-    final r = await QuestionReviewer(llm: _FakeLLM('{"pass":false,"issues":[],"fixed":{"bad":1}}'))
+  test('缺少 issues 时为空列表', () async {
+    final r = await QuestionReviewer(llm: _FakeLLM('{"pass":false}'))
         .review(q: q, knowledgePointName: 'k', syllabusText: 's');
-    expect(r.fixed, isNull);
+    expect(r.pass, isFalse);
+    expect(r.issues, isEmpty);
   });
 }

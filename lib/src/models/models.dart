@@ -57,6 +57,20 @@ class ChapterInfo {
   ChapterInfo({required this.id, required this.moduleId, required this.name, required this.orderIndex});
 }
 
+/// 固定合并组：把若干知识点合并成一组，每组固定出题数。
+class KpGroupInfo {
+  final int id;
+  final String name;
+  final int fixedCount;
+  final List<int> knowledgePointIds;
+  KpGroupInfo({
+    required this.id,
+    required this.name,
+    required this.fixedCount,
+    required this.knowledgePointIds,
+  });
+}
+
 class SyllabusItemInfo {
   final int id;
   final int knowledgePointId;
@@ -70,6 +84,12 @@ class SyllabusItemInfo {
   });
 }
 
+const kQuestionTypeSingle = '单选';
+const kQuestionTypeMultiple = '多选';
+const kQuestionTypeBlank = '填空';
+const kQuestionTypeAnswer = '解答';
+const kQuestionTypes = [kQuestionTypeSingle, kQuestionTypeMultiple, kQuestionTypeBlank, kQuestionTypeAnswer];
+
 class QuestionData {
   final int? id;
   final int moduleId;
@@ -81,6 +101,9 @@ class QuestionData {
   final String explanation;
   final String source;      // real | generated
   final String difficulty;  // easy | medium | hard
+  final String type;        // 单选/多选/填空/解答
+  final String? answerJson; // 多选=正确下标数组；填空/解答=各空/各小题答案数组
+  final List<String> images; // 题目配图的本地路径
   final bool hasFigure;
   QuestionData({
     this.id,
@@ -93,8 +116,28 @@ class QuestionData {
     required this.explanation,
     required this.source,
     required this.difficulty,
+    this.type = kQuestionTypeSingle,
+    this.answerJson,
+    this.images = const [],
     this.hasFigure = false,
   });
+
+  QuestionData copyWith({List<String>? images}) => QuestionData(
+        id: id,
+        moduleId: moduleId,
+        chapterId: chapterId,
+        knowledgePointId: knowledgePointId,
+        stem: stem,
+        options: options,
+        answerIndex: answerIndex,
+        explanation: explanation,
+        source: source,
+        difficulty: difficulty,
+        type: type,
+        answerJson: answerJson,
+        images: images ?? this.images,
+        hasFigure: hasFigure,
+      );
 }
 
 class PaperData {
@@ -102,7 +145,8 @@ class PaperData {
   final int examId;
   final String title;
   final String status;
-  PaperData({this.id, required this.examId, required this.title, required this.status});
+  final DateTime? createdAt;
+  PaperData({this.id, required this.examId, required this.title, required this.status, this.createdAt});
 }
 
 class AttemptData {

@@ -29,6 +29,42 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
     });
   }
 
+  Future<void> _delete(ExamConfig e) async {
+    if (_exams.length <= 1) {
+      _toast('至少保留一个配置');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('删除配置'),
+        content: Text('确定删除「${e.name}」吗？\n其下的知识点、真题、试卷、答题记录会一并删除。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('删除')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final repo = ref.read(repoProvider);
+    await repo.deleteExam(e.id);
+    if (ref.read(currentExamProvider) == e.id) {
+      final remaining = await repo.getAllExams();
+      if (remaining.isNotEmpty) {
+        ref.read(currentExamProvider.notifier).setExam(remaining.first.id);
+      }
+    }
+    await _load();
+  }
+
+  Future<bool> _nameTaken(String name, {int? excludeId}) =>
+      ref.read(repoProvider).examNameExists(name, excludeId: excludeId);
+
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   Future<void> _copy(ExamConfig e) async {
     final nameCtrl = TextEditingController(text: '${e.name} 副本');
     final ok = await showDialog<bool>(
@@ -46,6 +82,10 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
       ),
     );
     if (ok != true || nameCtrl.text.trim().isEmpty) return;
+    if (await _nameTaken(nameCtrl.text.trim())) {
+      _toast('配置名已存在：${nameCtrl.text.trim()}');
+      return;
+    }
     final repo = ref.read(repoProvider);
     final id = await repo.copyExam(e.id, nameCtrl.text.trim());
     ref.read(currentExamProvider.notifier).setExam(id);
@@ -66,6 +106,10 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
       ),
     );
     if (ok != true || nameCtrl.text.trim().isEmpty) return;
+    if (await _nameTaken(nameCtrl.text.trim(), excludeId: e.id)) {
+      _toast('配置名已存在：${nameCtrl.text.trim()}');
+      return;
+    }
     final repo = ref.read(repoProvider);
     await repo.renameExam(e.id, nameCtrl.text.trim());
     await _load();
@@ -88,6 +132,10 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
       ),
     );
     if (ok != true || nameCtrl.text.trim().isEmpty) return;
+    if (await _nameTaken(nameCtrl.text.trim())) {
+      _toast('配置名已存在：${nameCtrl.text.trim()}');
+      return;
+    }
     final repo = ref.read(repoProvider);
     final id = await repo.createExam(nameCtrl.text.trim());
     ref.read(currentExamProvider.notifier).setExam(id);
@@ -120,6 +168,9 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
                         IconButton(
                             icon: const Icon(Icons.edit, size: 18),
                             onPressed: () => _rename(e)),
+                        IconButton(
+                            icon: const Icon(Icons.delete, size: 18),
+                            onPressed: () => _delete(e)),
                       ]),
                       onTap: () {
                         ref.read(currentExamProvider.notifier).setExam(e.id);

@@ -1,6 +1,12 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/models.dart';
+import '../services/image_store.dart';
+import '../services/question_json.dart';
+import 'json_import_preview_screen.dart';
+import 'manual_entry_screen.dart';
 import 'providers.dart';
 
 class QuestionBankScreen extends ConsumerStatefulWidget {
@@ -25,7 +31,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     final qs = await repo.getAllQuestions(examId);
     if (!mounted) return;
     setState(() {
-      _questions = qs;
+      _questions = qs.where((q) => q.source == 'real').toList();
       _loading = false;
     });
   }
@@ -38,6 +44,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         content: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(q.stem),
+            for (final img in q.images) ...[
+              const SizedBox(height: 8),
+              Image.file(File(ImageStore.resolve(img)), width: double.infinity, fit: BoxFit.contain),
+            ],
             const SizedBox(height: 8),
             for (var i = 0; i < q.options.length; i++)
               Text('${'ABCD'[i]}. ${q.options[i]}'),
@@ -54,54 +64,6 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭'))],
       ),
     );
-  }
-
-  Future<void> _add() async {
-    final stem = TextEditingController();
-    final a = TextEditingController();
-    final b = TextEditingController();
-    final c = TextEditingController();
-    final d = TextEditingController();
-    final answer = TextEditingController(text: 'A');
-    final explanation = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('新增真题'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: stem, decoration: const InputDecoration(labelText: '题干')),
-            TextField(controller: a, decoration: const InputDecoration(labelText: '选项 A')),
-            TextField(controller: b, decoration: const InputDecoration(labelText: '选项 B')),
-            TextField(controller: c, decoration: const InputDecoration(labelText: '选项 C')),
-            TextField(controller: d, decoration: const InputDecoration(labelText: '选项 D')),
-            TextField(controller: answer, decoration: const InputDecoration(labelText: '答案（A/B/C/D）')),
-            TextField(controller: explanation, decoration: const InputDecoration(labelText: '解析（可选）')),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('添加')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final opts = [a.text.trim(), b.text.trim(), c.text.trim(), d.text.trim()];
-    final idx = 'ABCD'.indexOf(answer.text.trim().toUpperCase());
-    if (stem.text.trim().isEmpty || opts.any((o) => o.isEmpty) || idx < 0 || idx > 3) {
-      return;
-    }
-    final repo = ref.read(repoProvider);
-    await repo.insertQuestion(QuestionData(
-      moduleId: 1,
-      stem: stem.text.trim(),
-      options: opts,
-      answerIndex: idx,
-      explanation: explanation.text.trim(),
-      source: 'real',
-      difficulty: 'medium',
-    ));
-    await _load();
   }
 
   Future<void> _delete(QuestionData q) async {
@@ -122,11 +84,157 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     await _load();
   }
 
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  void _showAddMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.edit_note),
+            title: const Text('手动录入'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _manualEntry();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.data_object),
+            title: const Text('导入 JSON'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _importJson();
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _manualEntry() async {
+    var type = kQuestionTypeSingle;
+    final countCtrl = TextEditingController(text: '1');
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('手动录入'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              const Text('题型：'),
+              DropdownButton<String>(
+                value: type,
+                items: [
+                  for (final t in kQuestionTypes)
+                    DropdownMenuItem(value: t, child: Text(t)),
+                ],
+                onChanged: (v) => setState(() => type = v!),
+              ),
+            ]),
+            TextField(
+              controller: countCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: '题目数量'),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, {'type': type, 'count': countCtrl.text}),
+              child: const Text('开始录入'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null) return;
+    final count = int.tryParse(result['count']!) ?? 1;
+    if (count <= 0) {
+      _toast('数量需大于 0');
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => ManualEntryScreen(type: result['type']!, count: count),
+    ));
+    await _load();
+  }
+
+  Future<void> _importJson() async {
+    final ctrl = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('导入 JSON'),
+        content: SizedBox(
+          width: 520,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                icon: const Icon(Icons.copy, size: 18),
+                label: const Text('复制模板'),
+                onPressed: () async {
+                  await Clipboard.setData(
+                      ClipboardData(text: buildQuestionJsonTemplate()));
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx)
+                        .showSnackBar(const SnackBar(content: Text('模板已复制')));
+                  }
+                },
+              ),
+            ),
+            TextField(
+              controller: ctrl,
+              maxLines: 12,
+              decoration: const InputDecoration(
+                labelText: '粘贴 JSON',
+                hintText: '{"questions":[...]}',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('导入')),
+        ],
+      ),
+    );
+    if (text == null || text.trim().isEmpty) return;
+    try {
+      final repo = ref.read(repoProvider);
+      final examId = ref.read(currentExamProvider);
+      final modules = await repo.getModules(examId);
+      if (modules.isEmpty) {
+        _toast('请先导入大纲建立模块');
+        return;
+      }
+      final qs = parseQuestionsJson(text, modules.first.id);
+      if (qs.isEmpty) {
+        _toast('JSON 中没有题目');
+        return;
+      }
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => JsonImportPreviewScreen(questions: qs),
+      ));
+      await _load();
+    } catch (e) {
+      _toast('解析失败：$e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('题库')),
-      floatingActionButton: FloatingActionButton(onPressed: _add, child: const Icon(Icons.add)),
+      appBar: AppBar(title: const Text('真题库')),
+      floatingActionButton: FloatingActionButton(onPressed: _showAddMenu, child: const Icon(Icons.add)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _questions.isEmpty

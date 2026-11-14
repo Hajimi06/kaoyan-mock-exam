@@ -30,6 +30,14 @@ class _FakeRepo implements GenerationRepository {
   @override
   Future<List<SyllabusItemInfo>> getSyllabus(int knowledgePointId) async => [];
   @override
+  Future<List<KpGroupInfo>> getGroups(int examId) async => [];
+  @override
+  Future<int> createGroup(int examId, String name, int fixedCount, List<int> kpIds) async => 0;
+  @override
+  Future<void> updateGroup(int groupId, String name, int fixedCount, List<int> kpIds) async {}
+  @override
+  Future<void> deleteGroup(int groupId) async {}
+  @override
   Future<List<QuestionData>> getRealQuestions(int knowledgePointId, {int limit = 2}) async => [];
   @override
   Future<List<QuestionData>> getQuestionsWithoutKnowledgePoint(int examId) async => [];
@@ -44,9 +52,15 @@ class _FakeRepo implements GenerationRepository {
   @override
   Future<int> insertPaper(PaperData p) async => 0;
   @override
+  Future<void> updatePaperStatus(int paperId, String status) async {}
+  @override
   Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex) async {}
   @override
   Future<List<QuestionData>> getPaperQuestions(int paperId) async => [];
+  @override
+  Future<List<PaperData>> getPapers(int examId) async => [];
+  @override
+  Future<List<String>> getGeneratedStems(int examId) async => [];
   @override
   Future<void> insertAttempt(AttemptData a) async {}
   @override
@@ -55,6 +69,14 @@ class _FakeRepo implements GenerationRepository {
   Future<List<KpAccuracy>> getKnowledgePointAccuracy(int examId) async => [];
   @override
   Future<List<ChapterInfo>> getChapters(int examId) async => [];
+  @override
+  Future<int> addChapter(int moduleId, String name) async => 0;
+  @override
+  Future<void> renameChapter(int chapterId, String name) async {}
+  @override
+  Future<void> deleteChapter(int chapterId) async {}
+  @override
+  Future<Map<int, List<SyllabusItemInfo>>> getSyllabusForExam(int examId) async => {};
   @override
   Future<int> addKnowledgePoint(int chapterId, String name) async => 0;
   @override
@@ -72,11 +94,15 @@ class _FakeRepo implements GenerationRepository {
   @override
   Future<List<ExamConfig>> getAllExams() async => [];
   @override
+  Future<bool> examNameExists(String name, {int? excludeId}) async => false;
+  @override
   Future<int> createExam(String name) async => 0;
   @override
   Future<void> renameExam(int examId, String name) async {}
   @override
   Future<int> copyExam(int sourceId, String newName) async => 0;
+  @override
+  Future<void> deleteExam(int examId) async {}
   @override
   Future<ApiConfig> getApiConfig() async => ApiConfig.empty;
   @override

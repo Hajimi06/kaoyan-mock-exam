@@ -1259,6 +1259,622 @@ class KnowledgePointsCompanion extends UpdateCompanion<KnowledgePoint> {
   }
 }
 
+class $KpGroupsTable extends KpGroups with TableInfo<$KpGroupsTable, KpGroup> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KpGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _examIdMeta = const VerificationMeta('examId');
+  @override
+  late final GeneratedColumn<int> examId = GeneratedColumn<int>(
+    'exam_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES exams (id)',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fixedCountMeta = const VerificationMeta(
+    'fixedCount',
+  );
+  @override
+  late final GeneratedColumn<int> fixedCount = GeneratedColumn<int>(
+    'fixed_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orderIndexMeta = const VerificationMeta(
+    'orderIndex',
+  );
+  @override
+  late final GeneratedColumn<int> orderIndex = GeneratedColumn<int>(
+    'order_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    examId,
+    name,
+    fixedCount,
+    orderIndex,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'kp_groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<KpGroup> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('exam_id')) {
+      context.handle(
+        _examIdMeta,
+        examId.isAcceptableOrUnknown(data['exam_id']!, _examIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_examIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('fixed_count')) {
+      context.handle(
+        _fixedCountMeta,
+        fixedCount.isAcceptableOrUnknown(data['fixed_count']!, _fixedCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fixedCountMeta);
+    }
+    if (data.containsKey('order_index')) {
+      context.handle(
+        _orderIndexMeta,
+        orderIndex.isAcceptableOrUnknown(data['order_index']!, _orderIndexMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_orderIndexMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  KpGroup map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KpGroup(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      examId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}exam_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      fixedCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fixed_count'],
+      )!,
+      orderIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}order_index'],
+      )!,
+    );
+  }
+
+  @override
+  $KpGroupsTable createAlias(String alias) {
+    return $KpGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class KpGroup extends DataClass implements Insertable<KpGroup> {
+  final int id;
+  final int examId;
+  final String name;
+  final int fixedCount;
+  final int orderIndex;
+  const KpGroup({
+    required this.id,
+    required this.examId,
+    required this.name,
+    required this.fixedCount,
+    required this.orderIndex,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['exam_id'] = Variable<int>(examId);
+    map['name'] = Variable<String>(name);
+    map['fixed_count'] = Variable<int>(fixedCount);
+    map['order_index'] = Variable<int>(orderIndex);
+    return map;
+  }
+
+  KpGroupsCompanion toCompanion(bool nullToAbsent) {
+    return KpGroupsCompanion(
+      id: Value(id),
+      examId: Value(examId),
+      name: Value(name),
+      fixedCount: Value(fixedCount),
+      orderIndex: Value(orderIndex),
+    );
+  }
+
+  factory KpGroup.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KpGroup(
+      id: serializer.fromJson<int>(json['id']),
+      examId: serializer.fromJson<int>(json['examId']),
+      name: serializer.fromJson<String>(json['name']),
+      fixedCount: serializer.fromJson<int>(json['fixedCount']),
+      orderIndex: serializer.fromJson<int>(json['orderIndex']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'examId': serializer.toJson<int>(examId),
+      'name': serializer.toJson<String>(name),
+      'fixedCount': serializer.toJson<int>(fixedCount),
+      'orderIndex': serializer.toJson<int>(orderIndex),
+    };
+  }
+
+  KpGroup copyWith({
+    int? id,
+    int? examId,
+    String? name,
+    int? fixedCount,
+    int? orderIndex,
+  }) => KpGroup(
+    id: id ?? this.id,
+    examId: examId ?? this.examId,
+    name: name ?? this.name,
+    fixedCount: fixedCount ?? this.fixedCount,
+    orderIndex: orderIndex ?? this.orderIndex,
+  );
+  KpGroup copyWithCompanion(KpGroupsCompanion data) {
+    return KpGroup(
+      id: data.id.present ? data.id.value : this.id,
+      examId: data.examId.present ? data.examId.value : this.examId,
+      name: data.name.present ? data.name.value : this.name,
+      fixedCount: data.fixedCount.present
+          ? data.fixedCount.value
+          : this.fixedCount,
+      orderIndex: data.orderIndex.present
+          ? data.orderIndex.value
+          : this.orderIndex,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KpGroup(')
+          ..write('id: $id, ')
+          ..write('examId: $examId, ')
+          ..write('name: $name, ')
+          ..write('fixedCount: $fixedCount, ')
+          ..write('orderIndex: $orderIndex')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, examId, name, fixedCount, orderIndex);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KpGroup &&
+          other.id == this.id &&
+          other.examId == this.examId &&
+          other.name == this.name &&
+          other.fixedCount == this.fixedCount &&
+          other.orderIndex == this.orderIndex);
+}
+
+class KpGroupsCompanion extends UpdateCompanion<KpGroup> {
+  final Value<int> id;
+  final Value<int> examId;
+  final Value<String> name;
+  final Value<int> fixedCount;
+  final Value<int> orderIndex;
+  const KpGroupsCompanion({
+    this.id = const Value.absent(),
+    this.examId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.fixedCount = const Value.absent(),
+    this.orderIndex = const Value.absent(),
+  });
+  KpGroupsCompanion.insert({
+    this.id = const Value.absent(),
+    required int examId,
+    required String name,
+    required int fixedCount,
+    required int orderIndex,
+  }) : examId = Value(examId),
+       name = Value(name),
+       fixedCount = Value(fixedCount),
+       orderIndex = Value(orderIndex);
+  static Insertable<KpGroup> custom({
+    Expression<int>? id,
+    Expression<int>? examId,
+    Expression<String>? name,
+    Expression<int>? fixedCount,
+    Expression<int>? orderIndex,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (examId != null) 'exam_id': examId,
+      if (name != null) 'name': name,
+      if (fixedCount != null) 'fixed_count': fixedCount,
+      if (orderIndex != null) 'order_index': orderIndex,
+    });
+  }
+
+  KpGroupsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? examId,
+    Value<String>? name,
+    Value<int>? fixedCount,
+    Value<int>? orderIndex,
+  }) {
+    return KpGroupsCompanion(
+      id: id ?? this.id,
+      examId: examId ?? this.examId,
+      name: name ?? this.name,
+      fixedCount: fixedCount ?? this.fixedCount,
+      orderIndex: orderIndex ?? this.orderIndex,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (examId.present) {
+      map['exam_id'] = Variable<int>(examId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (fixedCount.present) {
+      map['fixed_count'] = Variable<int>(fixedCount.value);
+    }
+    if (orderIndex.present) {
+      map['order_index'] = Variable<int>(orderIndex.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KpGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('examId: $examId, ')
+          ..write('name: $name, ')
+          ..write('fixedCount: $fixedCount, ')
+          ..write('orderIndex: $orderIndex')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $KpGroupItemsTable extends KpGroupItems
+    with TableInfo<$KpGroupItemsTable, KpGroupItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KpGroupItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<int> groupId = GeneratedColumn<int>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES kp_groups (id)',
+    ),
+  );
+  static const VerificationMeta _knowledgePointIdMeta = const VerificationMeta(
+    'knowledgePointId',
+  );
+  @override
+  late final GeneratedColumn<int> knowledgePointId = GeneratedColumn<int>(
+    'knowledge_point_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES knowledge_points (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, groupId, knowledgePointId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'kp_group_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<KpGroupItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('knowledge_point_id')) {
+      context.handle(
+        _knowledgePointIdMeta,
+        knowledgePointId.isAcceptableOrUnknown(
+          data['knowledge_point_id']!,
+          _knowledgePointIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_knowledgePointIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  KpGroupItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KpGroupItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}group_id'],
+      )!,
+      knowledgePointId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}knowledge_point_id'],
+      )!,
+    );
+  }
+
+  @override
+  $KpGroupItemsTable createAlias(String alias) {
+    return $KpGroupItemsTable(attachedDatabase, alias);
+  }
+}
+
+class KpGroupItem extends DataClass implements Insertable<KpGroupItem> {
+  final int id;
+  final int groupId;
+  final int knowledgePointId;
+  const KpGroupItem({
+    required this.id,
+    required this.groupId,
+    required this.knowledgePointId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['group_id'] = Variable<int>(groupId);
+    map['knowledge_point_id'] = Variable<int>(knowledgePointId);
+    return map;
+  }
+
+  KpGroupItemsCompanion toCompanion(bool nullToAbsent) {
+    return KpGroupItemsCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      knowledgePointId: Value(knowledgePointId),
+    );
+  }
+
+  factory KpGroupItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KpGroupItem(
+      id: serializer.fromJson<int>(json['id']),
+      groupId: serializer.fromJson<int>(json['groupId']),
+      knowledgePointId: serializer.fromJson<int>(json['knowledgePointId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'groupId': serializer.toJson<int>(groupId),
+      'knowledgePointId': serializer.toJson<int>(knowledgePointId),
+    };
+  }
+
+  KpGroupItem copyWith({int? id, int? groupId, int? knowledgePointId}) =>
+      KpGroupItem(
+        id: id ?? this.id,
+        groupId: groupId ?? this.groupId,
+        knowledgePointId: knowledgePointId ?? this.knowledgePointId,
+      );
+  KpGroupItem copyWithCompanion(KpGroupItemsCompanion data) {
+    return KpGroupItem(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      knowledgePointId: data.knowledgePointId.present
+          ? data.knowledgePointId.value
+          : this.knowledgePointId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KpGroupItem(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('knowledgePointId: $knowledgePointId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, groupId, knowledgePointId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KpGroupItem &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.knowledgePointId == this.knowledgePointId);
+}
+
+class KpGroupItemsCompanion extends UpdateCompanion<KpGroupItem> {
+  final Value<int> id;
+  final Value<int> groupId;
+  final Value<int> knowledgePointId;
+  const KpGroupItemsCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.knowledgePointId = const Value.absent(),
+  });
+  KpGroupItemsCompanion.insert({
+    this.id = const Value.absent(),
+    required int groupId,
+    required int knowledgePointId,
+  }) : groupId = Value(groupId),
+       knowledgePointId = Value(knowledgePointId);
+  static Insertable<KpGroupItem> custom({
+    Expression<int>? id,
+    Expression<int>? groupId,
+    Expression<int>? knowledgePointId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (knowledgePointId != null) 'knowledge_point_id': knowledgePointId,
+    });
+  }
+
+  KpGroupItemsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? groupId,
+    Value<int>? knowledgePointId,
+  }) {
+    return KpGroupItemsCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      knowledgePointId: knowledgePointId ?? this.knowledgePointId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<int>(groupId.value);
+    }
+    if (knowledgePointId.present) {
+      map['knowledge_point_id'] = Variable<int>(knowledgePointId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KpGroupItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('knowledgePointId: $knowledgePointId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SyllabusItemsTable extends SyllabusItems
     with TableInfo<$SyllabusItemsTable, SyllabusItem> {
   @override
@@ -1700,6 +2316,38 @@ class $QuestionsTable extends Questions
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('单选'),
+  );
+  static const VerificationMeta _answerJsonMeta = const VerificationMeta(
+    'answerJson',
+  );
+  @override
+  late final GeneratedColumn<String> answerJson = GeneratedColumn<String>(
+    'answer_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _imagesJsonMeta = const VerificationMeta(
+    'imagesJson',
+  );
+  @override
+  late final GeneratedColumn<String> imagesJson = GeneratedColumn<String>(
+    'images_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _hasFigureMeta = const VerificationMeta(
     'hasFigure',
   );
@@ -1727,6 +2375,9 @@ class $QuestionsTable extends Questions
     explanation,
     source,
     difficulty,
+    type,
+    answerJson,
+    imagesJson,
     hasFigure,
   ];
   @override
@@ -1824,6 +2475,24 @@ class $QuestionsTable extends Questions
     } else if (isInserting) {
       context.missing(_difficultyMeta);
     }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
+    if (data.containsKey('answer_json')) {
+      context.handle(
+        _answerJsonMeta,
+        answerJson.isAcceptableOrUnknown(data['answer_json']!, _answerJsonMeta),
+      );
+    }
+    if (data.containsKey('images_json')) {
+      context.handle(
+        _imagesJsonMeta,
+        imagesJson.isAcceptableOrUnknown(data['images_json']!, _imagesJsonMeta),
+      );
+    }
     if (data.containsKey('has_figure')) {
       context.handle(
         _hasFigureMeta,
@@ -1879,6 +2548,18 @@ class $QuestionsTable extends Questions
         DriftSqlType.string,
         data['${effectivePrefix}difficulty'],
       )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      answerJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}answer_json'],
+      ),
+      imagesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}images_json'],
+      ),
       hasFigure: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}has_figure'],
@@ -1903,6 +2584,9 @@ class Question extends DataClass implements Insertable<Question> {
   final String explanation;
   final String source;
   final String difficulty;
+  final String type;
+  final String? answerJson;
+  final String? imagesJson;
   final bool hasFigure;
   const Question({
     required this.id,
@@ -1915,6 +2599,9 @@ class Question extends DataClass implements Insertable<Question> {
     required this.explanation,
     required this.source,
     required this.difficulty,
+    required this.type,
+    this.answerJson,
+    this.imagesJson,
     required this.hasFigure,
   });
   @override
@@ -1934,6 +2621,13 @@ class Question extends DataClass implements Insertable<Question> {
     map['explanation'] = Variable<String>(explanation);
     map['source'] = Variable<String>(source);
     map['difficulty'] = Variable<String>(difficulty);
+    map['type'] = Variable<String>(type);
+    if (!nullToAbsent || answerJson != null) {
+      map['answer_json'] = Variable<String>(answerJson);
+    }
+    if (!nullToAbsent || imagesJson != null) {
+      map['images_json'] = Variable<String>(imagesJson);
+    }
     map['has_figure'] = Variable<bool>(hasFigure);
     return map;
   }
@@ -1954,6 +2648,13 @@ class Question extends DataClass implements Insertable<Question> {
       explanation: Value(explanation),
       source: Value(source),
       difficulty: Value(difficulty),
+      type: Value(type),
+      answerJson: answerJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(answerJson),
+      imagesJson: imagesJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imagesJson),
       hasFigure: Value(hasFigure),
     );
   }
@@ -1974,6 +2675,9 @@ class Question extends DataClass implements Insertable<Question> {
       explanation: serializer.fromJson<String>(json['explanation']),
       source: serializer.fromJson<String>(json['source']),
       difficulty: serializer.fromJson<String>(json['difficulty']),
+      type: serializer.fromJson<String>(json['type']),
+      answerJson: serializer.fromJson<String?>(json['answerJson']),
+      imagesJson: serializer.fromJson<String?>(json['imagesJson']),
       hasFigure: serializer.fromJson<bool>(json['hasFigure']),
     );
   }
@@ -1991,6 +2695,9 @@ class Question extends DataClass implements Insertable<Question> {
       'explanation': serializer.toJson<String>(explanation),
       'source': serializer.toJson<String>(source),
       'difficulty': serializer.toJson<String>(difficulty),
+      'type': serializer.toJson<String>(type),
+      'answerJson': serializer.toJson<String?>(answerJson),
+      'imagesJson': serializer.toJson<String?>(imagesJson),
       'hasFigure': serializer.toJson<bool>(hasFigure),
     };
   }
@@ -2006,6 +2713,9 @@ class Question extends DataClass implements Insertable<Question> {
     String? explanation,
     String? source,
     String? difficulty,
+    String? type,
+    Value<String?> answerJson = const Value.absent(),
+    Value<String?> imagesJson = const Value.absent(),
     bool? hasFigure,
   }) => Question(
     id: id ?? this.id,
@@ -2020,6 +2730,9 @@ class Question extends DataClass implements Insertable<Question> {
     explanation: explanation ?? this.explanation,
     source: source ?? this.source,
     difficulty: difficulty ?? this.difficulty,
+    type: type ?? this.type,
+    answerJson: answerJson.present ? answerJson.value : this.answerJson,
+    imagesJson: imagesJson.present ? imagesJson.value : this.imagesJson,
     hasFigure: hasFigure ?? this.hasFigure,
   );
   Question copyWithCompanion(QuestionsCompanion data) {
@@ -2044,6 +2757,13 @@ class Question extends DataClass implements Insertable<Question> {
       difficulty: data.difficulty.present
           ? data.difficulty.value
           : this.difficulty,
+      type: data.type.present ? data.type.value : this.type,
+      answerJson: data.answerJson.present
+          ? data.answerJson.value
+          : this.answerJson,
+      imagesJson: data.imagesJson.present
+          ? data.imagesJson.value
+          : this.imagesJson,
       hasFigure: data.hasFigure.present ? data.hasFigure.value : this.hasFigure,
     );
   }
@@ -2061,6 +2781,9 @@ class Question extends DataClass implements Insertable<Question> {
           ..write('explanation: $explanation, ')
           ..write('source: $source, ')
           ..write('difficulty: $difficulty, ')
+          ..write('type: $type, ')
+          ..write('answerJson: $answerJson, ')
+          ..write('imagesJson: $imagesJson, ')
           ..write('hasFigure: $hasFigure')
           ..write(')'))
         .toString();
@@ -2078,6 +2801,9 @@ class Question extends DataClass implements Insertable<Question> {
     explanation,
     source,
     difficulty,
+    type,
+    answerJson,
+    imagesJson,
     hasFigure,
   );
   @override
@@ -2094,6 +2820,9 @@ class Question extends DataClass implements Insertable<Question> {
           other.explanation == this.explanation &&
           other.source == this.source &&
           other.difficulty == this.difficulty &&
+          other.type == this.type &&
+          other.answerJson == this.answerJson &&
+          other.imagesJson == this.imagesJson &&
           other.hasFigure == this.hasFigure);
 }
 
@@ -2108,6 +2837,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
   final Value<String> explanation;
   final Value<String> source;
   final Value<String> difficulty;
+  final Value<String> type;
+  final Value<String?> answerJson;
+  final Value<String?> imagesJson;
   final Value<bool> hasFigure;
   const QuestionsCompanion({
     this.id = const Value.absent(),
@@ -2120,6 +2852,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
     this.explanation = const Value.absent(),
     this.source = const Value.absent(),
     this.difficulty = const Value.absent(),
+    this.type = const Value.absent(),
+    this.answerJson = const Value.absent(),
+    this.imagesJson = const Value.absent(),
     this.hasFigure = const Value.absent(),
   });
   QuestionsCompanion.insert({
@@ -2133,6 +2868,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
     required String explanation,
     required String source,
     required String difficulty,
+    this.type = const Value.absent(),
+    this.answerJson = const Value.absent(),
+    this.imagesJson = const Value.absent(),
     this.hasFigure = const Value.absent(),
   }) : moduleId = Value(moduleId),
        stem = Value(stem),
@@ -2152,6 +2890,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
     Expression<String>? explanation,
     Expression<String>? source,
     Expression<String>? difficulty,
+    Expression<String>? type,
+    Expression<String>? answerJson,
+    Expression<String>? imagesJson,
     Expression<bool>? hasFigure,
   }) {
     return RawValuesInsertable({
@@ -2165,6 +2906,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
       if (explanation != null) 'explanation': explanation,
       if (source != null) 'source': source,
       if (difficulty != null) 'difficulty': difficulty,
+      if (type != null) 'type': type,
+      if (answerJson != null) 'answer_json': answerJson,
+      if (imagesJson != null) 'images_json': imagesJson,
       if (hasFigure != null) 'has_figure': hasFigure,
     });
   }
@@ -2180,6 +2924,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
     Value<String>? explanation,
     Value<String>? source,
     Value<String>? difficulty,
+    Value<String>? type,
+    Value<String?>? answerJson,
+    Value<String?>? imagesJson,
     Value<bool>? hasFigure,
   }) {
     return QuestionsCompanion(
@@ -2193,6 +2940,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
       explanation: explanation ?? this.explanation,
       source: source ?? this.source,
       difficulty: difficulty ?? this.difficulty,
+      type: type ?? this.type,
+      answerJson: answerJson ?? this.answerJson,
+      imagesJson: imagesJson ?? this.imagesJson,
       hasFigure: hasFigure ?? this.hasFigure,
     );
   }
@@ -2230,6 +2980,15 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
     if (difficulty.present) {
       map['difficulty'] = Variable<String>(difficulty.value);
     }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (answerJson.present) {
+      map['answer_json'] = Variable<String>(answerJson.value);
+    }
+    if (imagesJson.present) {
+      map['images_json'] = Variable<String>(imagesJson.value);
+    }
     if (hasFigure.present) {
       map['has_figure'] = Variable<bool>(hasFigure.value);
     }
@@ -2249,6 +3008,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
           ..write('explanation: $explanation, ')
           ..write('source: $source, ')
           ..write('difficulty: $difficulty, ')
+          ..write('type: $type, ')
+          ..write('answerJson: $answerJson, ')
+          ..write('imagesJson: $imagesJson, ')
           ..write('hasFigure: $hasFigure')
           ..write(')'))
         .toString();
@@ -3987,6 +4749,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $KnowledgePointsTable knowledgePoints = $KnowledgePointsTable(
     this,
   );
+  late final $KpGroupsTable kpGroups = $KpGroupsTable(this);
+  late final $KpGroupItemsTable kpGroupItems = $KpGroupItemsTable(this);
   late final $SyllabusItemsTable syllabusItems = $SyllabusItemsTable(this);
   late final $QuestionsTable questions = $QuestionsTable(this);
   late final $PapersTable papers = $PapersTable(this);
@@ -4003,6 +4767,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     modules,
     chapters,
     knowledgePoints,
+    kpGroups,
+    kpGroupItems,
     syllabusItems,
     questions,
     papers,
@@ -4046,6 +4812,25 @@ final class $$ExamsTableReferences
     ).filter((f) => f.examId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_modulesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$KpGroupsTable, List<KpGroup>> _kpGroupsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.kpGroups,
+    aliasName: 'exams__id__kp_groups__exam_id',
+  );
+
+  $$KpGroupsTableProcessedTableManager get kpGroupsRefs {
+    final manager = $$KpGroupsTableTableManager(
+      $_db,
+      $_db.kpGroups,
+    ).filter((f) => f.examId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_kpGroupsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4120,6 +4905,31 @@ class $$ExamsTableFilterComposer extends Composer<_$AppDatabase, $ExamsTable> {
           }) => $$ModulesTableFilterComposer(
             $db: $db,
             $table: $db.modules,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> kpGroupsRefs(
+    Expression<bool> Function($$KpGroupsTableFilterComposer f) f,
+  ) {
+    final $$KpGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.kpGroups,
+      getReferencedColumn: (t) => t.examId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.kpGroups,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4245,6 +5055,31 @@ class $$ExamsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> kpGroupsRefs<T extends Object>(
+    Expression<T> Function($$KpGroupsTableAnnotationComposer a) f,
+  ) {
+    final $$KpGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.kpGroups,
+      getReferencedColumn: (t) => t.examId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.kpGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> papersRefs<T extends Object>(
     Expression<T> Function($$PapersTableAnnotationComposer a) f,
   ) {
@@ -4284,7 +5119,11 @@ class $$ExamsTableTableManager
           $$ExamsTableUpdateCompanionBuilder,
           (Exam, $$ExamsTableReferences),
           Exam,
-          PrefetchHooks Function({bool modulesRefs, bool papersRefs})
+          PrefetchHooks Function({
+            bool modulesRefs,
+            bool kpGroupsRefs,
+            bool papersRefs,
+          })
         > {
   $$ExamsTableTableManager(_$AppDatabase db, $ExamsTable table)
     : super(
@@ -4333,54 +5172,78 @@ class $$ExamsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({modulesRefs = false, papersRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (modulesRefs) db.modules,
-                if (papersRefs) db.papers,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (modulesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Exam,
-                      $ExamsTable,
-                      Module,
-                      $ModulesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$ExamsTableReferences._modulesRefsTable(
-                        db,
-                      ),
-                      managerFromTypedResult: (p0) =>
-                          $$ExamsTableReferences(db, table, p0).modulesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'exam_id',
-                      typedResults: items,
-                    ),
-                  if (papersRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Exam,
-                      $ExamsTable,
-                      Paper,
-                      $PapersTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$ExamsTableReferences._papersRefsTable(
-                        db,
-                      ),
-                      managerFromTypedResult: (p0) =>
-                          $$ExamsTableReferences(db, table, p0).papersRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'exam_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                modulesRefs = false,
+                kpGroupsRefs = false,
+                papersRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (modulesRefs) db.modules,
+                    if (kpGroupsRefs) db.kpGroups,
+                    if (papersRefs) db.papers,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (modulesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Exam,
+                          $ExamsTable,
+                          Module,
+                          $ModulesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ExamsTableReferences
+                              ._modulesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ExamsTableReferences(db, table, p0).modulesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'exam_id',
+                          typedResults: items,
+                        ),
+                      if (kpGroupsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Exam,
+                          $ExamsTable,
+                          KpGroup,
+                          $KpGroupsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ExamsTableReferences
+                              ._kpGroupsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ExamsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).kpGroupsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'exam_id',
+                          typedResults: items,
+                        ),
+                      if (papersRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Exam,
+                          $ExamsTable,
+                          Paper,
+                          $PapersTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ExamsTableReferences
+                              ._papersRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ExamsTableReferences(db, table, p0).papersRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'exam_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -4397,7 +5260,11 @@ typedef $$ExamsTableProcessedTableManager =
       $$ExamsTableUpdateCompanionBuilder,
       (Exam, $$ExamsTableReferences),
       Exam,
-      PrefetchHooks Function({bool modulesRefs, bool papersRefs})
+      PrefetchHooks Function({
+        bool modulesRefs,
+        bool kpGroupsRefs,
+        bool papersRefs,
+      })
     >;
 typedef $$ModulesTableCreateCompanionBuilder = ModulesCompanion Function({
   Value<int> id,
@@ -5405,6 +6272,24 @@ final class $$KnowledgePointsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$KpGroupItemsTable, List<KpGroupItem>>
+  _kpGroupItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.kpGroupItems,
+    aliasName: 'knowledge_points__id__kp_group_items__knowledge_point_id',
+  );
+
+  $$KpGroupItemsTableProcessedTableManager get kpGroupItemsRefs {
+    final manager = $$KpGroupItemsTableTableManager(
+      $_db,
+      $_db.kpGroupItems,
+    ).filter((f) => f.knowledgePointId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_kpGroupItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$SyllabusItemsTable, List<SyllabusItem>>
   _syllabusItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.syllabusItems,
@@ -5487,6 +6372,31 @@ class $$KnowledgePointsTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> kpGroupItemsRefs(
+    Expression<bool> Function($$KpGroupItemsTableFilterComposer f) f,
+  ) {
+    final $$KpGroupItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.kpGroupItems,
+      getReferencedColumn: (t) => t.knowledgePointId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.kpGroupItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> syllabusItemsRefs(
@@ -5629,6 +6539,31 @@ class $$KnowledgePointsTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> kpGroupItemsRefs<T extends Object>(
+    Expression<T> Function($$KpGroupItemsTableAnnotationComposer a) f,
+  ) {
+    final $$KpGroupItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.kpGroupItems,
+      getReferencedColumn: (t) => t.knowledgePointId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.kpGroupItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> syllabusItemsRefs<T extends Object>(
     Expression<T> Function($$SyllabusItemsTableAnnotationComposer a) f,
   ) {
@@ -5695,6 +6630,7 @@ class $$KnowledgePointsTableTableManager
           KnowledgePoint,
           PrefetchHooks Function({
             bool chapterId,
+            bool kpGroupItemsRefs,
             bool syllabusItemsRefs,
             bool questionsRefs,
           })
@@ -5747,12 +6683,14 @@ class $$KnowledgePointsTableTableManager
           prefetchHooksCallback:
               ({
                 chapterId = false,
+                kpGroupItemsRefs = false,
                 syllabusItemsRefs = false,
                 questionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (kpGroupItemsRefs) db.kpGroupItems,
                     if (syllabusItemsRefs) db.syllabusItems,
                     if (questionsRefs) db.questions,
                   ],
@@ -5788,6 +6726,26 @@ class $$KnowledgePointsTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (kpGroupItemsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          KnowledgePoint,
+                          $KnowledgePointsTable,
+                          KpGroupItem,
+                          $KpGroupItemsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$KnowledgePointsTableReferences
+                              ._kpGroupItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$KnowledgePointsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).kpGroupItemsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'knowledge_point_id',
+                          typedResults: items,
+                        ),
                       if (syllabusItemsRefs)
                         await $_getPrefetchedDataByColumns<
                           KnowledgePoint,
@@ -5850,9 +6808,766 @@ typedef $$KnowledgePointsTableProcessedTableManager =
       KnowledgePoint,
       PrefetchHooks Function({
         bool chapterId,
+        bool kpGroupItemsRefs,
         bool syllabusItemsRefs,
         bool questionsRefs,
       })
+    >;
+typedef $$KpGroupsTableCreateCompanionBuilder = KpGroupsCompanion Function({
+  Value<int> id,
+  required int examId,
+  required String name,
+  required int fixedCount,
+  required int orderIndex,
+});
+typedef $$KpGroupsTableUpdateCompanionBuilder = KpGroupsCompanion Function({
+  Value<int> id,
+  Value<int> examId,
+  Value<String> name,
+  Value<int> fixedCount,
+  Value<int> orderIndex,
+});
+
+final class $$KpGroupsTableReferences
+    extends BaseReferences<_$AppDatabase, $KpGroupsTable, KpGroup> {
+  $$KpGroupsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ExamsTable _examIdTable(_$AppDatabase db) =>
+      db.exams.createAlias('kp_groups__exam_id__exams__id');
+
+  $$ExamsTableProcessedTableManager get examId {
+    final $_column = $_itemColumn<int>('exam_id')!;
+
+    final manager = $$ExamsTableTableManager(
+      $_db,
+      $_db.exams,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_examIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$KpGroupItemsTable, List<KpGroupItem>>
+  _kpGroupItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.kpGroupItems,
+    aliasName: 'kp_groups__id__kp_group_items__group_id',
+  );
+
+  $$KpGroupItemsTableProcessedTableManager get kpGroupItemsRefs {
+    final manager = $$KpGroupItemsTableTableManager(
+      $_db,
+      $_db.kpGroupItems,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_kpGroupItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$KpGroupsTableFilterComposer
+    extends Composer<_$AppDatabase, $KpGroupsTable> {
+  $$KpGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fixedCount => $composableBuilder(
+    column: $table.fixedCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ExamsTableFilterComposer get examId {
+    final $$ExamsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.examId,
+      referencedTable: $db.exams,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExamsTableFilterComposer(
+            $db: $db,
+            $table: $db.exams,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> kpGroupItemsRefs(
+    Expression<bool> Function($$KpGroupItemsTableFilterComposer f) f,
+  ) {
+    final $$KpGroupItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.kpGroupItems,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.kpGroupItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$KpGroupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $KpGroupsTable> {
+  $$KpGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fixedCount => $composableBuilder(
+    column: $table.fixedCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ExamsTableOrderingComposer get examId {
+    final $$ExamsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.examId,
+      referencedTable: $db.exams,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExamsTableOrderingComposer(
+            $db: $db,
+            $table: $db.exams,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$KpGroupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KpGroupsTable> {
+  $$KpGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get fixedCount => $composableBuilder(
+    column: $table.fixedCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => column,
+  );
+
+  $$ExamsTableAnnotationComposer get examId {
+    final $$ExamsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.examId,
+      referencedTable: $db.exams,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExamsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.exams,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> kpGroupItemsRefs<T extends Object>(
+    Expression<T> Function($$KpGroupItemsTableAnnotationComposer a) f,
+  ) {
+    final $$KpGroupItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.kpGroupItems,
+      getReferencedColumn: (t) => t.groupId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.kpGroupItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$KpGroupsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $KpGroupsTable,
+          KpGroup,
+          $$KpGroupsTableFilterComposer,
+          $$KpGroupsTableOrderingComposer,
+          $$KpGroupsTableAnnotationComposer,
+          $$KpGroupsTableCreateCompanionBuilder,
+          $$KpGroupsTableUpdateCompanionBuilder,
+          (KpGroup, $$KpGroupsTableReferences),
+          KpGroup,
+          PrefetchHooks Function({bool examId, bool kpGroupItemsRefs})
+        > {
+  $$KpGroupsTableTableManager(_$AppDatabase db, $KpGroupsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KpGroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KpGroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KpGroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> examId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> fixedCount = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
+              }) => KpGroupsCompanion(
+                id: id,
+                examId: examId,
+                name: name,
+                fixedCount: fixedCount,
+                orderIndex: orderIndex,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int examId,
+                required String name,
+                required int fixedCount,
+                required int orderIndex,
+              }) => KpGroupsCompanion.insert(
+                id: id,
+                examId: examId,
+                name: name,
+                fixedCount: fixedCount,
+                orderIndex: orderIndex,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$KpGroupsTable, KpGroup>(table),
+                  $$KpGroupsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({examId = false, kpGroupItemsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (kpGroupItemsRefs) db.kpGroupItems],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (examId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.examId,
+                        referencedTable: $$KpGroupsTableReferences._examIdTable(
+                          db,
+                        ),
+                        referencedColumn: $$KpGroupsTableReferences
+                            ._examIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (kpGroupItemsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      KpGroup,
+                      $KpGroupsTable,
+                      KpGroupItem,
+                      $KpGroupItemsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$KpGroupsTableReferences
+                          ._kpGroupItemsRefsTable(db),
+                      managerFromTypedResult: (p0) => $$KpGroupsTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).kpGroupItemsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'group_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$KpGroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $KpGroupsTable,
+      KpGroup,
+      $$KpGroupsTableFilterComposer,
+      $$KpGroupsTableOrderingComposer,
+      $$KpGroupsTableAnnotationComposer,
+      $$KpGroupsTableCreateCompanionBuilder,
+      $$KpGroupsTableUpdateCompanionBuilder,
+      (KpGroup, $$KpGroupsTableReferences),
+      KpGroup,
+      PrefetchHooks Function({bool examId, bool kpGroupItemsRefs})
+    >;
+typedef $$KpGroupItemsTableCreateCompanionBuilder =
+    KpGroupItemsCompanion Function({
+      Value<int> id,
+      required int groupId,
+      required int knowledgePointId,
+    });
+typedef $$KpGroupItemsTableUpdateCompanionBuilder =
+    KpGroupItemsCompanion Function({
+      Value<int> id,
+      Value<int> groupId,
+      Value<int> knowledgePointId,
+    });
+
+final class $$KpGroupItemsTableReferences
+    extends BaseReferences<_$AppDatabase, $KpGroupItemsTable, KpGroupItem> {
+  $$KpGroupItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $KpGroupsTable _groupIdTable(_$AppDatabase db) =>
+      db.kpGroups.createAlias('kp_group_items__group_id__kp_groups__id');
+
+  $$KpGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<int>('group_id')!;
+
+    final manager = $$KpGroupsTableTableManager(
+      $_db,
+      $_db.kpGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $KnowledgePointsTable _knowledgePointIdTable(_$AppDatabase db) => db
+      .knowledgePoints
+      .createAlias('kp_group_items__knowledge_point_id__knowledge_points__id');
+
+  $$KnowledgePointsTableProcessedTableManager get knowledgePointId {
+    final $_column = $_itemColumn<int>('knowledge_point_id')!;
+
+    final manager = $$KnowledgePointsTableTableManager(
+      $_db,
+      $_db.knowledgePoints,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_knowledgePointIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$KpGroupItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $KpGroupItemsTable> {
+  $$KpGroupItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$KpGroupsTableFilterComposer get groupId {
+    final $$KpGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.kpGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.kpGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$KnowledgePointsTableFilterComposer get knowledgePointId {
+    final $$KnowledgePointsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.knowledgePointId,
+      referencedTable: $db.knowledgePoints,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KnowledgePointsTableFilterComposer(
+            $db: $db,
+            $table: $db.knowledgePoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$KpGroupItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $KpGroupItemsTable> {
+  $$KpGroupItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$KpGroupsTableOrderingComposer get groupId {
+    final $$KpGroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.kpGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.kpGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$KnowledgePointsTableOrderingComposer get knowledgePointId {
+    final $$KnowledgePointsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.knowledgePointId,
+      referencedTable: $db.knowledgePoints,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KnowledgePointsTableOrderingComposer(
+            $db: $db,
+            $table: $db.knowledgePoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$KpGroupItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KpGroupItemsTable> {
+  $$KpGroupItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  $$KpGroupsTableAnnotationComposer get groupId {
+    final $$KpGroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.kpGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KpGroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.kpGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$KnowledgePointsTableAnnotationComposer get knowledgePointId {
+    final $$KnowledgePointsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.knowledgePointId,
+      referencedTable: $db.knowledgePoints,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$KnowledgePointsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.knowledgePoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$KpGroupItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $KpGroupItemsTable,
+          KpGroupItem,
+          $$KpGroupItemsTableFilterComposer,
+          $$KpGroupItemsTableOrderingComposer,
+          $$KpGroupItemsTableAnnotationComposer,
+          $$KpGroupItemsTableCreateCompanionBuilder,
+          $$KpGroupItemsTableUpdateCompanionBuilder,
+          (KpGroupItem, $$KpGroupItemsTableReferences),
+          KpGroupItem,
+          PrefetchHooks Function({bool groupId, bool knowledgePointId})
+        > {
+  $$KpGroupItemsTableTableManager(_$AppDatabase db, $KpGroupItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KpGroupItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KpGroupItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KpGroupItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> groupId = const Value.absent(),
+                Value<int> knowledgePointId = const Value.absent(),
+              }) => KpGroupItemsCompanion(
+                id: id,
+                groupId: groupId,
+                knowledgePointId: knowledgePointId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int groupId,
+                required int knowledgePointId,
+              }) => KpGroupItemsCompanion.insert(
+                id: id,
+                groupId: groupId,
+                knowledgePointId: knowledgePointId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$KpGroupItemsTable, KpGroupItem>(table),
+                  $$KpGroupItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false, knowledgePointId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.groupId,
+                        referencedTable: $$KpGroupItemsTableReferences
+                            ._groupIdTable(db),
+                        referencedColumn: $$KpGroupItemsTableReferences
+                            ._groupIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (knowledgePointId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.knowledgePointId,
+                        referencedTable: $$KpGroupItemsTableReferences
+                            ._knowledgePointIdTable(db),
+                        referencedColumn: $$KpGroupItemsTableReferences
+                            ._knowledgePointIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$KpGroupItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $KpGroupItemsTable,
+      KpGroupItem,
+      $$KpGroupItemsTableFilterComposer,
+      $$KpGroupItemsTableOrderingComposer,
+      $$KpGroupItemsTableAnnotationComposer,
+      $$KpGroupItemsTableCreateCompanionBuilder,
+      $$KpGroupItemsTableUpdateCompanionBuilder,
+      (KpGroupItem, $$KpGroupItemsTableReferences),
+      KpGroupItem,
+      PrefetchHooks Function({bool groupId, bool knowledgePointId})
     >;
 typedef $$SyllabusItemsTableCreateCompanionBuilder =
     SyllabusItemsCompanion Function({
@@ -6162,6 +7877,9 @@ typedef $$QuestionsTableCreateCompanionBuilder = QuestionsCompanion Function({
   required String explanation,
   required String source,
   required String difficulty,
+  Value<String> type,
+  Value<String?> answerJson,
+  Value<String?> imagesJson,
   Value<bool> hasFigure,
 });
 typedef $$QuestionsTableUpdateCompanionBuilder = QuestionsCompanion Function({
@@ -6175,6 +7893,9 @@ typedef $$QuestionsTableUpdateCompanionBuilder = QuestionsCompanion Function({
   Value<String> explanation,
   Value<String> source,
   Value<String> difficulty,
+  Value<String> type,
+  Value<String?> answerJson,
+  Value<String?> imagesJson,
   Value<bool> hasFigure,
 });
 
@@ -6313,6 +8034,21 @@ class $$QuestionsTableFilterComposer
 
   ColumnFilters<String> get difficulty => $composableBuilder(
     column: $table.difficulty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get answerJson => $composableBuilder(
+    column: $table.answerJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagesJson => $composableBuilder(
+    column: $table.imagesJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6485,6 +8221,21 @@ class $$QuestionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get answerJson => $composableBuilder(
+    column: $table.answerJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imagesJson => $composableBuilder(
+    column: $table.imagesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get hasFigure => $composableBuilder(
     column: $table.hasFigure,
     builder: (column) => ColumnOrderings(column),
@@ -6595,6 +8346,19 @@ class $$QuestionsTableAnnotationComposer
 
   GeneratedColumn<String> get difficulty => $composableBuilder(
     column: $table.difficulty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get answerJson => $composableBuilder(
+    column: $table.answerJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get imagesJson => $composableBuilder(
+    column: $table.imagesJson,
     builder: (column) => column,
   );
 
@@ -6765,6 +8529,9 @@ class $$QuestionsTableTableManager
                 Value<String> explanation = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<String> difficulty = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String?> answerJson = const Value.absent(),
+                Value<String?> imagesJson = const Value.absent(),
                 Value<bool> hasFigure = const Value.absent(),
               }) => QuestionsCompanion(
                 id: id,
@@ -6777,6 +8544,9 @@ class $$QuestionsTableTableManager
                 explanation: explanation,
                 source: source,
                 difficulty: difficulty,
+                type: type,
+                answerJson: answerJson,
+                imagesJson: imagesJson,
                 hasFigure: hasFigure,
               ),
           createCompanionCallback:
@@ -6791,6 +8561,9 @@ class $$QuestionsTableTableManager
                 required String explanation,
                 required String source,
                 required String difficulty,
+                Value<String> type = const Value.absent(),
+                Value<String?> answerJson = const Value.absent(),
+                Value<String?> imagesJson = const Value.absent(),
                 Value<bool> hasFigure = const Value.absent(),
               }) => QuestionsCompanion.insert(
                 id: id,
@@ -6803,6 +8576,9 @@ class $$QuestionsTableTableManager
                 explanation: explanation,
                 source: source,
                 difficulty: difficulty,
+                type: type,
+                answerJson: answerJson,
+                imagesJson: imagesJson,
                 hasFigure: hasFigure,
               ),
           withReferenceMapper: (p0) => p0
@@ -8647,6 +10423,10 @@ class $AppDatabaseManager {
       $$ChaptersTableTableManager(_db, _db.chapters);
   $$KnowledgePointsTableTableManager get knowledgePoints =>
       $$KnowledgePointsTableTableManager(_db, _db.knowledgePoints);
+  $$KpGroupsTableTableManager get kpGroups =>
+      $$KpGroupsTableTableManager(_db, _db.kpGroups);
+  $$KpGroupItemsTableTableManager get kpGroupItems =>
+      $$KpGroupItemsTableTableManager(_db, _db.kpGroupItems);
   $$SyllabusItemsTableTableManager get syllabusItems =>
       $$SyllabusItemsTableTableManager(_db, _db.syllabusItems);
   $$QuestionsTableTableManager get questions =>

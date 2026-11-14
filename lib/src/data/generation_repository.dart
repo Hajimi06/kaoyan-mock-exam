@@ -9,6 +9,10 @@ abstract class GenerationRepository {
   Future<List<KnowledgePointInfo>> getKnowledgePoints(int moduleId);
   Future<List<KnowledgePointInfo>> getAllKnowledgePoints(int examId);
   Future<List<SyllabusItemInfo>> getSyllabus(int knowledgePointId);
+  Future<List<KpGroupInfo>> getGroups(int examId);
+  Future<int> createGroup(int examId, String name, int fixedCount, List<int> kpIds);
+  Future<void> updateGroup(int groupId, String name, int fixedCount, List<int> kpIds);
+  Future<void> deleteGroup(int groupId);
   Future<List<QuestionData>> getRealQuestions(int knowledgePointId, {int limit = 2});
   Future<List<QuestionData>> getQuestionsWithoutKnowledgePoint(int examId);
 
@@ -19,12 +23,19 @@ abstract class GenerationRepository {
   Future<void> updateKnowledgePointWeight(int kpId, double weight);
 
   Future<int> insertPaper(PaperData p);
+  Future<void> updatePaperStatus(int paperId, String status);
   Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex);
   Future<List<QuestionData>> getPaperQuestions(int paperId);
+  Future<List<PaperData>> getPapers(int examId);
+  Future<List<String>> getGeneratedStems(int examId);
   Future<void> insertAttempt(AttemptData a);
   Future<List<QuestionData>> getWrongQuestions();
   Future<List<KpAccuracy>> getKnowledgePointAccuracy(int examId);
   Future<List<ChapterInfo>> getChapters(int examId);
+  Future<int> addChapter(int moduleId, String name);
+  Future<void> renameChapter(int chapterId, String name);
+  Future<void> deleteChapter(int chapterId);
+  Future<Map<int, List<SyllabusItemInfo>>> getSyllabusForExam(int examId);
   Future<int> addKnowledgePoint(int chapterId, String name);
   Future<void> renameKnowledgePoint(int kpId, String name);
   Future<void> deleteKnowledgePoint(int kpId);
@@ -33,9 +44,11 @@ abstract class GenerationRepository {
   Future<int> insertMaterial(String title, String rawText);
   Future<List<String>> getAllMaterialTexts();
   Future<List<ExamConfig>> getAllExams();
+  Future<bool> examNameExists(String name, {int? excludeId});
   Future<int> createExam(String name);
   Future<void> renameExam(int examId, String name);
   Future<int> copyExam(int sourceId, String newName);
+  Future<void> deleteExam(int examId);
   Future<ApiConfig> getApiConfig();
   Future<void> saveApiConfig(ApiConfig config);
 }
@@ -99,6 +112,73 @@ class DriftGenerationRepository implements GenerationRepository {
   }
 
   @override
+  Future<List<KpGroupInfo>> getGroups(int examId) async {
+    final groupRows = await (db.select(db.kpGroups)
+          ..where((t) => t.examId.equals(examId))
+          ..orderBy([(t) => OrderingTerm.asc(t.orderIndex)]))
+        .get();
+    if (groupRows.isEmpty) return [];
+    final itemRows = await (db.select(db.kpGroupItems).join([
+      innerJoin(db.kpGroups, db.kpGroups.id.equalsExp(db.kpGroupItems.groupId)),
+    ])..where(db.kpGroups.examId.equals(examId)))
+        .get();
+    final itemsByGroup = <int, List<int>>{};
+    for (final r in itemRows) {
+      final item = r.readTable(db.kpGroupItems);
+      itemsByGroup.putIfAbsent(item.groupId, () => []).add(item.knowledgePointId);
+    }
+    return groupRows
+        .map((g) => KpGroupInfo(
+              id: g.id,
+              name: g.name,
+              fixedCount: g.fixedCount,
+              knowledgePointIds: itemsByGroup[g.id] ?? const [],
+            ))
+        .toList();
+  }
+
+  @override
+  Future<int> createGroup(int examId, String name, int fixedCount, List<int> kpIds) async {
+    return db.transaction(() async {
+      final maxOrder = await (db.selectOnly(db.kpGroups)
+            ..addColumns([db.kpGroups.orderIndex.max()])
+            ..where(db.kpGroups.examId.equals(examId)))
+          .map((r) => r.read(db.kpGroups.orderIndex.max()))
+          .getSingle();
+      final order = (maxOrder ?? 0) + 1;
+      final groupId = await db.into(db.kpGroups).insert(
+          KpGroupsCompanion.insert(examId: examId, name: name, fixedCount: fixedCount, orderIndex: order));
+      await _setGroupItems(groupId, kpIds);
+      return groupId;
+    });
+  }
+
+  @override
+  Future<void> updateGroup(int groupId, String name, int fixedCount, List<int> kpIds) async {
+    await db.transaction(() async {
+      await (db.update(db.kpGroups)..where((t) => t.id.equals(groupId)))
+          .write(KpGroupsCompanion(name: Value(name), fixedCount: Value(fixedCount)));
+      await (db.delete(db.kpGroupItems)..where((t) => t.groupId.equals(groupId))).go();
+      await _setGroupItems(groupId, kpIds);
+    });
+  }
+
+  Future<void> _setGroupItems(int groupId, List<int> kpIds) async {
+    for (final kpId in kpIds) {
+      await db.into(db.kpGroupItems).insert(
+          KpGroupItemsCompanion.insert(groupId: groupId, knowledgePointId: kpId));
+    }
+  }
+
+  @override
+  Future<void> deleteGroup(int groupId) async {
+    await db.transaction(() async {
+      await (db.delete(db.kpGroupItems)..where((t) => t.groupId.equals(groupId))).go();
+      await (db.delete(db.kpGroups)..where((t) => t.id.equals(groupId))).go();
+    });
+  }
+
+  @override
   Future<List<QuestionData>> getRealQuestions(int knowledgePointId, {int limit = 2}) async {
     final rows = await (db.select(db.questions)
           ..where((t) => t.knowledgePointId.equals(knowledgePointId) & t.source.equals('real'))
@@ -152,7 +232,10 @@ class DriftGenerationRepository implements GenerationRepository {
       explanation: q.explanation,
       source: q.source,
       difficulty: q.difficulty,
-      hasFigure: Value(q.hasFigure),
+      type: Value(q.type),
+      answerJson: Value(q.answerJson),
+      imagesJson: Value(q.images.isEmpty ? null : jsonEncode(q.images)),
+      hasFigure: Value(q.hasFigure || q.images.isNotEmpty),
     ));
   }
 
@@ -190,6 +273,12 @@ class DriftGenerationRepository implements GenerationRepository {
   }
 
   @override
+  Future<void> updatePaperStatus(int paperId, String status) async {
+    await (db.update(db.papers)..where((t) => t.id.equals(paperId)))
+        .write(PapersCompanion(status: Value(status)));
+  }
+
+  @override
   Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex) async {
     await db.into(db.paperQuestions).insert(PaperQuestionsCompanion.insert(
       paperId: paperId, questionId: questionId, orderIndex: orderIndex));
@@ -204,6 +293,30 @@ class DriftGenerationRepository implements GenerationRepository {
           ..orderBy([OrderingTerm.asc(db.paperQuestions.orderIndex)]))
         .get();
     return rows.map((r) => _toQuestion(r.readTable(db.questions))).toList();
+  }
+
+  @override
+  Future<List<PaperData>> getPapers(int examId) async {
+    final rows = await (db.select(db.papers)
+          ..where((t) => t.examId.equals(examId))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .get();
+    return rows.map((r) => PaperData(
+          id: r.id,
+          examId: r.examId,
+          title: r.title,
+          status: r.status,
+          createdAt: r.createdAt,
+        )).toList();
+  }
+
+  @override
+  Future<List<String>> getGeneratedStems(int examId) async {
+    final rows = await (db.select(db.questions).join([
+      innerJoin(db.modules, db.modules.id.equalsExp(db.questions.moduleId)),
+    ])..where(db.questions.source.equals('generated') & db.modules.examId.equals(examId)))
+        .get();
+    return rows.map((r) => r.readTable(db.questions).stem).toList();
   }
 
   @override
@@ -280,6 +393,70 @@ class DriftGenerationRepository implements GenerationRepository {
   }
 
   @override
+  Future<int> addChapter(int moduleId, String name) async {
+    final maxOrder = await (db.selectOnly(db.chapters)
+          ..addColumns([db.chapters.orderIndex.max()])
+          ..where(db.chapters.moduleId.equals(moduleId)))
+        .map((r) => r.read(db.chapters.orderIndex.max()))
+        .getSingle();
+    return db.into(db.chapters).insert(ChaptersCompanion.insert(
+        moduleId: moduleId, name: name, orderIndex: (maxOrder ?? 0) + 1));
+  }
+
+  @override
+  Future<void> renameChapter(int chapterId, String name) async {
+    await (db.update(db.chapters)..where((t) => t.id.equals(chapterId)))
+        .write(ChaptersCompanion(name: Value(name)));
+  }
+
+  @override
+  Future<void> deleteChapter(int chapterId) async {
+    await db.transaction(() async {
+      final kps = await (db.select(db.knowledgePoints)
+            ..where((t) => t.chapterId.equals(chapterId)))
+          .get();
+      for (final kp in kps) {
+        await (db.delete(db.kpGroupItems)
+              ..where((t) => t.knowledgePointId.equals(kp.id)))
+            .go();
+        await (db.delete(db.syllabusItems)
+              ..where((t) => t.knowledgePointId.equals(kp.id)))
+            .go();
+        await (db.update(db.questions)
+              ..where((t) => t.knowledgePointId.equals(kp.id)))
+            .write(QuestionsCompanion(knowledgePointId: Value<int?>(null)));
+      }
+      await (db.delete(db.knowledgePoints)
+            ..where((t) => t.chapterId.equals(chapterId)))
+          .go();
+      await (db.update(db.questions)..where((t) => t.chapterId.equals(chapterId)))
+          .write(QuestionsCompanion(chapterId: Value<int?>(null)));
+      await (db.delete(db.chapters)..where((t) => t.id.equals(chapterId))).go();
+    });
+  }
+
+  @override
+  Future<Map<int, List<SyllabusItemInfo>>> getSyllabusForExam(int examId) async {
+    final rows = await (db.select(db.syllabusItems).join([
+      innerJoin(db.knowledgePoints,
+          db.knowledgePoints.id.equalsExp(db.syllabusItems.knowledgePointId)),
+      innerJoin(db.chapters, db.chapters.id.equalsExp(db.knowledgePoints.chapterId)),
+      innerJoin(db.modules, db.modules.id.equalsExp(db.chapters.moduleId)),
+    ])..where(db.modules.examId.equals(examId)))
+        .get();
+    final map = <int, List<SyllabusItemInfo>>{};
+    for (final r in rows) {
+      final s = r.readTable(db.syllabusItems);
+      map.putIfAbsent(s.knowledgePointId, () => []).add(SyllabusItemInfo(
+          id: s.id,
+          knowledgePointId: s.knowledgePointId,
+          requirement: s.requirement,
+          content: s.content));
+    }
+    return map;
+  }
+
+  @override
   Future<int> addKnowledgePoint(int chapterId, String name) async {
     return db.into(db.knowledgePoints).insert(KnowledgePointsCompanion.insert(
         chapterId: chapterId, name: name, weight: const Value(1.0)));
@@ -293,7 +470,13 @@ class DriftGenerationRepository implements GenerationRepository {
 
   @override
   Future<void> deleteKnowledgePoint(int kpId) async {
-    await (db.delete(db.knowledgePoints)..where((t) => t.id.equals(kpId))).go();
+    await db.transaction(() async {
+      await (db.delete(db.kpGroupItems)..where((t) => t.knowledgePointId.equals(kpId))).go();
+      await (db.delete(db.syllabusItems)..where((t) => t.knowledgePointId.equals(kpId))).go();
+      await (db.update(db.questions)..where((t) => t.knowledgePointId.equals(kpId)))
+          .write(QuestionsCompanion(knowledgePointId: Value<int?>(null)));
+      await (db.delete(db.knowledgePoints)..where((t) => t.id.equals(kpId))).go();
+    });
   }
 
   @override
@@ -338,7 +521,20 @@ class DriftGenerationRepository implements GenerationRepository {
   }
 
   @override
+  Future<bool> examNameExists(String name, {int? excludeId}) async {
+    final rows = await (db.select(db.exams)
+          ..where((t) => excludeId == null
+              ? t.name.equals(name)
+              : (t.name.equals(name) & t.id.equals(excludeId).not())))
+        .get();
+    return rows.isNotEmpty;
+  }
+
+  @override
   Future<int> createExam(String name) async {
+    if (await examNameExists(name)) {
+      throw StateError('配置名已存在：$name');
+    }
     return db.into(db.exams).insert(ExamsCompanion.insert(
           name: name,
           questionTypes: '["单选"]',
@@ -349,12 +545,18 @@ class DriftGenerationRepository implements GenerationRepository {
 
   @override
   Future<void> renameExam(int examId, String name) async {
+    if (await examNameExists(name, excludeId: examId)) {
+      throw StateError('配置名已存在：$name');
+    }
     await (db.update(db.exams)..where((t) => t.id.equals(examId)))
         .write(ExamsCompanion(name: Value(name)));
   }
 
   @override
   Future<int> copyExam(int sourceId, String newName) async {
+    if (await examNameExists(newName)) {
+      throw StateError('配置名已存在：$newName');
+    }
     final src = await getExamConfig(sourceId);
     final newId = await db.into(db.exams).insert(ExamsCompanion.insert(
           name: newName,
@@ -388,6 +590,18 @@ class DriftGenerationRepository implements GenerationRepository {
       }
     }
 
+    var gOrder = 1;
+    for (final g in await getGroups(sourceId)) {
+      final newGid = await db.into(db.kpGroups).insert(KpGroupsCompanion.insert(
+            examId: newId, name: g.name, fixedCount: g.fixedCount, orderIndex: gOrder++));
+      for (final kpId in g.knowledgePointIds) {
+        final mapped = kpIdMap[kpId];
+        if (mapped == null) continue;
+        await db.into(db.kpGroupItems).insert(
+            KpGroupItemsCompanion.insert(groupId: newGid, knowledgePointId: mapped));
+      }
+    }
+
     for (final q in await getAllQuestions(sourceId)) {
       if (q.source != 'real') continue;
       await db.into(db.questions).insert(QuestionsCompanion.insert(
@@ -401,11 +615,94 @@ class DriftGenerationRepository implements GenerationRepository {
             explanation: q.explanation,
             source: q.source,
             difficulty: q.difficulty,
-            hasFigure: Value(q.hasFigure),
+            type: Value(q.type),
+            answerJson: Value(q.answerJson),
+            imagesJson: Value(q.images.isEmpty ? null : jsonEncode(q.images)),
+            hasFigure: Value(q.hasFigure || q.images.isNotEmpty),
           ));
     }
 
     return newId;
+  }
+
+  @override
+  Future<void> deleteExam(int examId) async {
+    await db.transaction(() async {
+      final moduleRows = await (db.select(db.modules)
+            ..where((t) => t.examId.equals(examId)))
+          .get();
+      final moduleIds = moduleRows.map((m) => m.id).toList();
+
+      final chapterRows = moduleIds.isEmpty
+          ? const <Chapter>[]
+          : await (db.select(db.chapters)
+                ..where((t) => t.moduleId.isIn(moduleIds)))
+              .get();
+      final chapterIds = chapterRows.map((c) => c.id).toList();
+
+      final kpRows = chapterIds.isEmpty
+          ? const <KnowledgePoint>[]
+          : await (db.select(db.knowledgePoints)
+                ..where((t) => t.chapterId.isIn(chapterIds)))
+              .get();
+      final kpIds = kpRows.map((k) => k.id).toList();
+
+      final questionRows = moduleIds.isEmpty
+          ? const <Question>[]
+          : await (db.select(db.questions)
+                ..where((t) => t.moduleId.isIn(moduleIds)))
+              .get();
+      final questionIds = questionRows.map((q) => q.id).toList();
+
+      final paperRows = await (db.select(db.papers)
+            ..where((t) => t.examId.equals(examId)))
+          .get();
+      final paperIds = paperRows.map((p) => p.id).toList();
+
+      final groupRows = await (db.select(db.kpGroups)
+            ..where((t) => t.examId.equals(examId)))
+          .get();
+      final groupIds = groupRows.map((g) => g.id).toList();
+
+      // 反向依赖顺序：先删引用方，再删被引用方。
+      if (questionIds.isNotEmpty) {
+        await (db.delete(db.attempts)
+              ..where((t) => t.questionId.isIn(questionIds)))
+            .go();
+      }
+      if (paperIds.isNotEmpty) {
+        await (db.delete(db.paperQuestions)
+              ..where((t) => t.paperId.isIn(paperIds)))
+            .go();
+      }
+      await (db.delete(db.papers)..where((t) => t.examId.equals(examId))).go();
+
+      if (groupIds.isNotEmpty) {
+        await (db.delete(db.kpGroupItems)
+              ..where((t) => t.groupId.isIn(groupIds)))
+            .go();
+      }
+      await (db.delete(db.kpGroups)..where((t) => t.examId.equals(examId))).go();
+
+      if (kpIds.isNotEmpty) {
+        await (db.delete(db.syllabusItems)
+              ..where((t) => t.knowledgePointId.isIn(kpIds)))
+            .go();
+      }
+      if (questionIds.isNotEmpty) {
+        await (db.delete(db.questions)..where((t) => t.id.isIn(questionIds))).go();
+      }
+      if (kpIds.isNotEmpty) {
+        await (db.delete(db.knowledgePoints)..where((t) => t.id.isIn(kpIds))).go();
+      }
+      if (chapterIds.isNotEmpty) {
+        await (db.delete(db.chapters)..where((t) => t.id.isIn(chapterIds))).go();
+      }
+      if (moduleIds.isNotEmpty) {
+        await (db.delete(db.modules)..where((t) => t.id.isIn(moduleIds))).go();
+      }
+      await (db.delete(db.exams)..where((t) => t.id.equals(examId))).go();
+    });
   }
 
   @override
@@ -437,7 +734,12 @@ class DriftGenerationRepository implements GenerationRepository {
         knowledgePointId: q.knowledgePointId, stem: q.stem,
         options: (jsonDecode(q.optionsJson) as List).cast<String>(),
         answerIndex: q.answerIndex, explanation: q.explanation,
-        source: q.source, difficulty: q.difficulty, hasFigure: q.hasFigure,
+        source: q.source, difficulty: q.difficulty, type: q.type,
+        answerJson: q.answerJson,
+        images: q.imagesJson == null
+            ? const []
+            : (jsonDecode(q.imagesJson) as List).cast<String>(),
+        hasFigure: q.hasFigure,
       );
 }
 

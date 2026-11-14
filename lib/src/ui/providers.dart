@@ -6,17 +6,18 @@ final databaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
 final repoProvider = Provider<GenerationRepository>(
     (ref) => DriftGenerationRepository(ref.watch(databaseProvider)));
 
-/// 当前选中的配置（examId）。默认 1（内置 408）。
+/// 当前选中的配置（examId）。0 = 未选择配置。
 final currentExamProvider = NotifierProvider<CurrentExamNotifier, int>(CurrentExamNotifier.new);
 
 class CurrentExamNotifier extends Notifier<int> {
   @override
-  int build() => 1;
+  int build() => 0;
   void setExam(int id) => state = id;
 }
 
 final currentExamNameProvider = FutureProvider<String>((ref) async {
   final examId = ref.watch(currentExamProvider);
+  if (examId <= 0) return '无';
   final repo = ref.watch(repoProvider);
   return (await repo.getExamConfig(examId)).name;
 });
