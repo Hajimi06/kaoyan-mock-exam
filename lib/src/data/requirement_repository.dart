@@ -1,0 +1,193 @@
+import 'package:drift/drift.dart';
+
+import '../models/models.dart';
+import 'database.dart';
+import 'outline_repository.dart';
+
+abstract interface class RequirementSource {
+  Future<List<RequirementInfo>> getRequirements(int examId);
+  Future<List<QuestionData>> getRequirementExamples(
+    int requirementId, {
+    int limit = 2,
+  });
+}
+
+class RequirementRepository {
+  final AppDatabase db;
+  final int examId;
+  RequirementRepository(this.db, this.examId);
+  Future<List<RequirementInfo>> load() async {
+    final forest = await OutlineRepository(db, examId).load();
+    final byId = {for (final n in forest) n.id: n};
+    final paths = <int, String>{};
+    for (final point in forest.where((n) => n.knowledge)) {
+      var node = point;
+      final names = [node.name];
+      final visited = <int>{node.id};
+      while (node.parentId != null) {
+        final parent = byId[node.parentId];
+        if (parent == null || !visited.add(parent.id)) {
+          throw StateError('大纲路径无效');
+        }
+        names.insert(0, parent.name);
+        node = parent;
+      }
+      paths[point.entityId] = names.join(' → ');
+    }
+    final rows =
+        await (db.select(db.syllabusItems).join([
+                innerJoin(
+                  db.knowledgePoints,
+                  db.knowledgePoints.id.equalsExp(
+                    db.syllabusItems.knowledgePointId,
+                  ),
+                ),
+                innerJoin(
+                  db.chapters,
+                  db.chapters.id.equalsExp(db.knowledgePoints.chapterId),
+                ),
+                innerJoin(
+                  db.modules,
+                  db.modules.id.equalsExp(db.chapters.moduleId),
+                ),
+              ])
+              ..where(db.modules.examId.equals(examId))
+              ..orderBy([OrderingTerm.asc(db.syllabusItems.id)]))
+            .get();
+    return rows.map((row) {
+      final s = row.readTable(db.syllabusItems),
+          k = row.readTable(db.knowledgePoints);
+      final c = row.readTable(db.chapters), m = row.readTable(db.modules);
+      return RequirementInfo(
+        id: s.id,
+        knowledgePointId: k.id,
+        requirement: s.requirement,
+        content: s.content,
+        weight: s.weight,
+        moduleId: m.id,
+        moduleName: m.name,
+        chapterId: c.id,
+        knowledgePointName: k.name,
+        path: paths[k.id] ?? '${m.name} → ${k.name}',
+      );
+    }).toList();
+  }
+
+  void _validate(String content, double weight) {
+    if (content.trim().isEmpty) throw ArgumentError('考纲要求不能为空');
+    if (!weight.isFinite || weight < 0) throw ArgumentError('权重必须是非负有限数');
+  }
+
+  Future<int> add(
+    int kpId,
+    String content, {
+    String requirement = '未标注',
+    double weight = 1,
+  }) => db.transaction(() async {
+    _validate(content, weight);
+    final nodes = await OutlineRepository(db, examId).load();
+    if (!nodes.any((n) => n.knowledge && n.entityId == kpId)) {
+      throw StateError('考点不属于当前配置');
+    }
+    final existing = await (db.select(
+      db.syllabusItems,
+    )..where((s) => s.knowledgePointId.equals(kpId))).get();
+    if (existing.isNotEmpty) throw StateError('一个考点只对应一条考纲要求，请编辑该考点或新增同级考点');
+    await (db.update(db.knowledgePoints)..where((k) => k.id.equals(kpId)))
+        .write(KnowledgePointsCompanion(name: Value(content.trim())));
+    return db
+        .into(db.syllabusItems)
+        .insert(
+          SyllabusItemsCompanion.insert(
+            knowledgePointId: kpId,
+            requirement: requirement.trim().isEmpty
+                ? '未标注'
+                : requirement.trim(),
+            content: content.trim(),
+            weight: Value(weight),
+          ),
+        );
+  });
+  Future<void> update(
+    int id,
+    String content, {
+    required String requirement,
+    required double weight,
+  }) => db.transaction(() async {
+    _validate(content, weight);
+    final item = await _item(id);
+    await (db.update(db.knowledgePoints)
+          ..where((k) => k.id.equals(item.knowledgePointId)))
+        .write(KnowledgePointsCompanion(name: Value(content.trim())));
+    await (db.update(db.syllabusItems)..where((s) => s.id.equals(id))).write(
+      SyllabusItemsCompanion(
+        content: Value(content.trim()),
+        requirement: Value(
+          requirement.trim().isEmpty ? '未标注' : requirement.trim(),
+        ),
+        weight: Value(weight),
+      ),
+    );
+  });
+  Future<RequirementInfo> _item(int id) async => (await load()).firstWhere(
+    (s) => s.id == id,
+    orElse: () => throw StateError('要求不属于当前配置'),
+  );
+  Future<void> delete(int id) => db.transaction(() async {
+    final item = await _item(id);
+    final forest = OutlineRepository(db, examId);
+    final node = (await forest.load()).singleWhere(
+      (n) => n.knowledge && n.entityId == item.knowledgePointId,
+    );
+    await forest.deleteKeepingChildren(node.id);
+  });
+  Future<void> assignQuestion(int questionId, int requirementId) =>
+      db.transaction(() async {
+        final s = await _item(requirementId);
+        final question =
+            await (db.select(db.questions).join([
+                  innerJoin(
+                    db.modules,
+                    db.modules.id.equalsExp(db.questions.moduleId),
+                  ),
+                ])..where(
+                  db.questions.id.equals(questionId) &
+                      db.modules.examId.equals(examId),
+                ))
+                .getSingleOrNull();
+        if (question == null) throw StateError('题目不属于当前配置');
+        await (db.update(
+          db.questions,
+        )..where((q) => q.id.equals(questionId))).write(
+          QuestionsCompanion(
+            moduleId: Value(s.moduleId),
+            chapterId: Value(s.chapterId),
+            knowledgePointId: Value(s.knowledgePointId),
+            syllabusItemId: Value(s.id),
+          ),
+        );
+      });
+  Future<Map<int, int>> realCounts() async {
+    final ids = (await load()).map((s) => s.id).toList();
+    final rows =
+        await (db.select(db.questions)..where(
+              (q) => q.source.equals('real') & q.syllabusItemId.isIn(ids),
+            ))
+            .get();
+    final counts = {for (final id in ids) id: 0};
+    for (final q in rows) {
+      counts[q.syllabusItemId!] = counts[q.syllabusItemId!]! + 1;
+    }
+    return counts;
+  }
+
+  Future<void> useRealQuestionFrequency() => db.transaction(() async {
+    final counts = await realCounts();
+    final total = counts.values.fold<int>(0, (a, b) => a + b);
+    if (total == 0) throw StateError('尚无匹配到具体考纲要求的真题');
+    for (final entry in counts.entries) {
+      await (db.update(db.syllabusItems)..where((s) => s.id.equals(entry.key)))
+          .write(SyllabusItemsCompanion(weight: Value(entry.value / total)));
+    }
+  });
+}

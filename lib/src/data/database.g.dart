@@ -1881,6 +1881,16 @@ class $SyllabusItemsTable extends SyllabusItems
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $SyllabusItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _weightMeta = const VerificationMeta('weight');
+  @override
+  late final GeneratedColumn<double> weight = GeneratedColumn<double>(
+    'weight',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1.0),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -1932,6 +1942,7 @@ class $SyllabusItemsTable extends SyllabusItems
   );
   @override
   List<GeneratedColumn> get $columns => [
+    weight,
     id,
     knowledgePointId,
     requirement,
@@ -1949,6 +1960,12 @@ class $SyllabusItemsTable extends SyllabusItems
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('weight')) {
+      context.handle(
+        _weightMeta,
+        weight.isAcceptableOrUnknown(data['weight']!, _weightMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
@@ -1991,6 +2008,10 @@ class $SyllabusItemsTable extends SyllabusItems
   SyllabusItem map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return SyllabusItem(
+      weight: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}weight'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -2017,11 +2038,13 @@ class $SyllabusItemsTable extends SyllabusItems
 }
 
 class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
+  final double weight;
   final int id;
   final int knowledgePointId;
   final String requirement;
   final String content;
   const SyllabusItem({
+    required this.weight,
     required this.id,
     required this.knowledgePointId,
     required this.requirement,
@@ -2030,6 +2053,7 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['weight'] = Variable<double>(weight);
     map['id'] = Variable<int>(id);
     map['knowledge_point_id'] = Variable<int>(knowledgePointId);
     map['requirement'] = Variable<String>(requirement);
@@ -2039,6 +2063,7 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
 
   SyllabusItemsCompanion toCompanion(bool nullToAbsent) {
     return SyllabusItemsCompanion(
+      weight: Value(weight),
       id: Value(id),
       knowledgePointId: Value(knowledgePointId),
       requirement: Value(requirement),
@@ -2052,6 +2077,7 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SyllabusItem(
+      weight: serializer.fromJson<double>(json['weight']),
       id: serializer.fromJson<int>(json['id']),
       knowledgePointId: serializer.fromJson<int>(json['knowledgePointId']),
       requirement: serializer.fromJson<String>(json['requirement']),
@@ -2062,6 +2088,7 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'weight': serializer.toJson<double>(weight),
       'id': serializer.toJson<int>(id),
       'knowledgePointId': serializer.toJson<int>(knowledgePointId),
       'requirement': serializer.toJson<String>(requirement),
@@ -2070,11 +2097,13 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
   }
 
   SyllabusItem copyWith({
+    double? weight,
     int? id,
     int? knowledgePointId,
     String? requirement,
     String? content,
   }) => SyllabusItem(
+    weight: weight ?? this.weight,
     id: id ?? this.id,
     knowledgePointId: knowledgePointId ?? this.knowledgePointId,
     requirement: requirement ?? this.requirement,
@@ -2082,6 +2111,7 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
   );
   SyllabusItem copyWithCompanion(SyllabusItemsCompanion data) {
     return SyllabusItem(
+      weight: data.weight.present ? data.weight.value : this.weight,
       id: data.id.present ? data.id.value : this.id,
       knowledgePointId: data.knowledgePointId.present
           ? data.knowledgePointId.value
@@ -2096,6 +2126,7 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
   @override
   String toString() {
     return (StringBuffer('SyllabusItem(')
+          ..write('weight: $weight, ')
           ..write('id: $id, ')
           ..write('knowledgePointId: $knowledgePointId, ')
           ..write('requirement: $requirement, ')
@@ -2105,11 +2136,13 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
   }
 
   @override
-  int get hashCode => Object.hash(id, knowledgePointId, requirement, content);
+  int get hashCode =>
+      Object.hash(weight, id, knowledgePointId, requirement, content);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SyllabusItem &&
+          other.weight == this.weight &&
           other.id == this.id &&
           other.knowledgePointId == this.knowledgePointId &&
           other.requirement == this.requirement &&
@@ -2117,17 +2150,20 @@ class SyllabusItem extends DataClass implements Insertable<SyllabusItem> {
 }
 
 class SyllabusItemsCompanion extends UpdateCompanion<SyllabusItem> {
+  final Value<double> weight;
   final Value<int> id;
   final Value<int> knowledgePointId;
   final Value<String> requirement;
   final Value<String> content;
   const SyllabusItemsCompanion({
+    this.weight = const Value.absent(),
     this.id = const Value.absent(),
     this.knowledgePointId = const Value.absent(),
     this.requirement = const Value.absent(),
     this.content = const Value.absent(),
   });
   SyllabusItemsCompanion.insert({
+    this.weight = const Value.absent(),
     this.id = const Value.absent(),
     required int knowledgePointId,
     required String requirement,
@@ -2136,12 +2172,14 @@ class SyllabusItemsCompanion extends UpdateCompanion<SyllabusItem> {
        requirement = Value(requirement),
        content = Value(content);
   static Insertable<SyllabusItem> custom({
+    Expression<double>? weight,
     Expression<int>? id,
     Expression<int>? knowledgePointId,
     Expression<String>? requirement,
     Expression<String>? content,
   }) {
     return RawValuesInsertable({
+      if (weight != null) 'weight': weight,
       if (id != null) 'id': id,
       if (knowledgePointId != null) 'knowledge_point_id': knowledgePointId,
       if (requirement != null) 'requirement': requirement,
@@ -2150,12 +2188,14 @@ class SyllabusItemsCompanion extends UpdateCompanion<SyllabusItem> {
   }
 
   SyllabusItemsCompanion copyWith({
+    Value<double>? weight,
     Value<int>? id,
     Value<int>? knowledgePointId,
     Value<String>? requirement,
     Value<String>? content,
   }) {
     return SyllabusItemsCompanion(
+      weight: weight ?? this.weight,
       id: id ?? this.id,
       knowledgePointId: knowledgePointId ?? this.knowledgePointId,
       requirement: requirement ?? this.requirement,
@@ -2166,6 +2206,9 @@ class SyllabusItemsCompanion extends UpdateCompanion<SyllabusItem> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (weight.present) {
+      map['weight'] = Variable<double>(weight.value);
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -2184,6 +2227,7 @@ class SyllabusItemsCompanion extends UpdateCompanion<SyllabusItem> {
   @override
   String toString() {
     return (StringBuffer('SyllabusItemsCompanion(')
+          ..write('weight: $weight, ')
           ..write('id: $id, ')
           ..write('knowledgePointId: $knowledgePointId, ')
           ..write('requirement: $requirement, ')
@@ -2199,6 +2243,20 @@ class $QuestionsTable extends Questions
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $QuestionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _syllabusItemIdMeta = const VerificationMeta(
+    'syllabusItemId',
+  );
+  @override
+  late final GeneratedColumn<int> syllabusItemId = GeneratedColumn<int>(
+    'syllabus_item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES syllabus_items (id)',
+    ),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -2365,6 +2423,7 @@ class $QuestionsTable extends Questions
   );
   @override
   List<GeneratedColumn> get $columns => [
+    syllabusItemId,
     id,
     moduleId,
     chapterId,
@@ -2392,6 +2451,15 @@ class $QuestionsTable extends Questions
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('syllabus_item_id')) {
+      context.handle(
+        _syllabusItemIdMeta,
+        syllabusItemId.isAcceptableOrUnknown(
+          data['syllabus_item_id']!,
+          _syllabusItemIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
@@ -2508,6 +2576,10 @@ class $QuestionsTable extends Questions
   Question map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return Question(
+      syllabusItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}syllabus_item_id'],
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -2574,6 +2646,7 @@ class $QuestionsTable extends Questions
 }
 
 class Question extends DataClass implements Insertable<Question> {
+  final int? syllabusItemId;
   final int id;
   final int moduleId;
   final int? chapterId;
@@ -2589,6 +2662,7 @@ class Question extends DataClass implements Insertable<Question> {
   final String? imagesJson;
   final bool hasFigure;
   const Question({
+    this.syllabusItemId,
     required this.id,
     required this.moduleId,
     this.chapterId,
@@ -2607,6 +2681,9 @@ class Question extends DataClass implements Insertable<Question> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || syllabusItemId != null) {
+      map['syllabus_item_id'] = Variable<int>(syllabusItemId);
+    }
     map['id'] = Variable<int>(id);
     map['module_id'] = Variable<int>(moduleId);
     if (!nullToAbsent || chapterId != null) {
@@ -2634,6 +2711,9 @@ class Question extends DataClass implements Insertable<Question> {
 
   QuestionsCompanion toCompanion(bool nullToAbsent) {
     return QuestionsCompanion(
+      syllabusItemId: syllabusItemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syllabusItemId),
       id: Value(id),
       moduleId: Value(moduleId),
       chapterId: chapterId == null && nullToAbsent
@@ -2665,6 +2745,7 @@ class Question extends DataClass implements Insertable<Question> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Question(
+      syllabusItemId: serializer.fromJson<int?>(json['syllabusItemId']),
       id: serializer.fromJson<int>(json['id']),
       moduleId: serializer.fromJson<int>(json['moduleId']),
       chapterId: serializer.fromJson<int?>(json['chapterId']),
@@ -2685,6 +2766,7 @@ class Question extends DataClass implements Insertable<Question> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'syllabusItemId': serializer.toJson<int?>(syllabusItemId),
       'id': serializer.toJson<int>(id),
       'moduleId': serializer.toJson<int>(moduleId),
       'chapterId': serializer.toJson<int?>(chapterId),
@@ -2703,6 +2785,7 @@ class Question extends DataClass implements Insertable<Question> {
   }
 
   Question copyWith({
+    Value<int?> syllabusItemId = const Value.absent(),
     int? id,
     int? moduleId,
     Value<int?> chapterId = const Value.absent(),
@@ -2718,6 +2801,9 @@ class Question extends DataClass implements Insertable<Question> {
     Value<String?> imagesJson = const Value.absent(),
     bool? hasFigure,
   }) => Question(
+    syllabusItemId: syllabusItemId.present
+        ? syllabusItemId.value
+        : this.syllabusItemId,
     id: id ?? this.id,
     moduleId: moduleId ?? this.moduleId,
     chapterId: chapterId.present ? chapterId.value : this.chapterId,
@@ -2737,6 +2823,9 @@ class Question extends DataClass implements Insertable<Question> {
   );
   Question copyWithCompanion(QuestionsCompanion data) {
     return Question(
+      syllabusItemId: data.syllabusItemId.present
+          ? data.syllabusItemId.value
+          : this.syllabusItemId,
       id: data.id.present ? data.id.value : this.id,
       moduleId: data.moduleId.present ? data.moduleId.value : this.moduleId,
       chapterId: data.chapterId.present ? data.chapterId.value : this.chapterId,
@@ -2771,6 +2860,7 @@ class Question extends DataClass implements Insertable<Question> {
   @override
   String toString() {
     return (StringBuffer('Question(')
+          ..write('syllabusItemId: $syllabusItemId, ')
           ..write('id: $id, ')
           ..write('moduleId: $moduleId, ')
           ..write('chapterId: $chapterId, ')
@@ -2791,6 +2881,7 @@ class Question extends DataClass implements Insertable<Question> {
 
   @override
   int get hashCode => Object.hash(
+    syllabusItemId,
     id,
     moduleId,
     chapterId,
@@ -2810,6 +2901,7 @@ class Question extends DataClass implements Insertable<Question> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Question &&
+          other.syllabusItemId == this.syllabusItemId &&
           other.id == this.id &&
           other.moduleId == this.moduleId &&
           other.chapterId == this.chapterId &&
@@ -2827,6 +2919,7 @@ class Question extends DataClass implements Insertable<Question> {
 }
 
 class QuestionsCompanion extends UpdateCompanion<Question> {
+  final Value<int?> syllabusItemId;
   final Value<int> id;
   final Value<int> moduleId;
   final Value<int?> chapterId;
@@ -2842,6 +2935,7 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
   final Value<String?> imagesJson;
   final Value<bool> hasFigure;
   const QuestionsCompanion({
+    this.syllabusItemId = const Value.absent(),
     this.id = const Value.absent(),
     this.moduleId = const Value.absent(),
     this.chapterId = const Value.absent(),
@@ -2858,6 +2952,7 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
     this.hasFigure = const Value.absent(),
   });
   QuestionsCompanion.insert({
+    this.syllabusItemId = const Value.absent(),
     this.id = const Value.absent(),
     required int moduleId,
     this.chapterId = const Value.absent(),
@@ -2880,6 +2975,7 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
        source = Value(source),
        difficulty = Value(difficulty);
   static Insertable<Question> custom({
+    Expression<int>? syllabusItemId,
     Expression<int>? id,
     Expression<int>? moduleId,
     Expression<int>? chapterId,
@@ -2896,6 +2992,7 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
     Expression<bool>? hasFigure,
   }) {
     return RawValuesInsertable({
+      if (syllabusItemId != null) 'syllabus_item_id': syllabusItemId,
       if (id != null) 'id': id,
       if (moduleId != null) 'module_id': moduleId,
       if (chapterId != null) 'chapter_id': chapterId,
@@ -2914,6 +3011,7 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
   }
 
   QuestionsCompanion copyWith({
+    Value<int?>? syllabusItemId,
     Value<int>? id,
     Value<int>? moduleId,
     Value<int?>? chapterId,
@@ -2930,6 +3028,7 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
     Value<bool>? hasFigure,
   }) {
     return QuestionsCompanion(
+      syllabusItemId: syllabusItemId ?? this.syllabusItemId,
       id: id ?? this.id,
       moduleId: moduleId ?? this.moduleId,
       chapterId: chapterId ?? this.chapterId,
@@ -2950,6 +3049,9 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (syllabusItemId.present) {
+      map['syllabus_item_id'] = Variable<int>(syllabusItemId.value);
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -2998,6 +3100,7 @@ class QuestionsCompanion extends UpdateCompanion<Question> {
   @override
   String toString() {
     return (StringBuffer('QuestionsCompanion(')
+          ..write('syllabusItemId: $syllabusItemId, ')
           ..write('id: $id, ')
           ..write('moduleId: $moduleId, ')
           ..write('chapterId: $chapterId, ')
@@ -3726,6 +3829,29 @@ class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _userAnswerJsonMeta = const VerificationMeta(
+    'userAnswerJson',
+  );
+  @override
+  late final GeneratedColumn<String> userAnswerJson = GeneratedColumn<String>(
+    'user_answer_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _gradingMethodMeta = const VerificationMeta(
+    'gradingMethod',
+  );
+  @override
+  late final GeneratedColumn<String> gradingMethod = GeneratedColumn<String>(
+    'grading_method',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('automatic'),
+  );
   static const VerificationMeta _isCorrectMeta = const VerificationMeta(
     'isCorrect',
   );
@@ -3768,6 +3894,8 @@ class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
     questionId,
     paperId,
     userAnswer,
+    userAnswerJson,
+    gradingMethod,
     isCorrect,
     timeSpentMs,
     createdAt,
@@ -3808,6 +3936,24 @@ class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
       );
     } else if (isInserting) {
       context.missing(_userAnswerMeta);
+    }
+    if (data.containsKey('user_answer_json')) {
+      context.handle(
+        _userAnswerJsonMeta,
+        userAnswerJson.isAcceptableOrUnknown(
+          data['user_answer_json']!,
+          _userAnswerJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('grading_method')) {
+      context.handle(
+        _gradingMethodMeta,
+        gradingMethod.isAcceptableOrUnknown(
+          data['grading_method']!,
+          _gradingMethodMeta,
+        ),
+      );
     }
     if (data.containsKey('is_correct')) {
       context.handle(
@@ -3861,6 +4007,14 @@ class $AttemptsTable extends Attempts with TableInfo<$AttemptsTable, Attempt> {
         DriftSqlType.int,
         data['${effectivePrefix}user_answer'],
       )!,
+      userAnswerJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_answer_json'],
+      ),
+      gradingMethod: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}grading_method'],
+      )!,
       isCorrect: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_correct'],
@@ -3887,6 +4041,8 @@ class Attempt extends DataClass implements Insertable<Attempt> {
   final int questionId;
   final int? paperId;
   final int userAnswer;
+  final String? userAnswerJson;
+  final String gradingMethod;
   final bool isCorrect;
   final int timeSpentMs;
   final DateTime createdAt;
@@ -3895,6 +4051,8 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     required this.questionId,
     this.paperId,
     required this.userAnswer,
+    this.userAnswerJson,
+    required this.gradingMethod,
     required this.isCorrect,
     required this.timeSpentMs,
     required this.createdAt,
@@ -3908,6 +4066,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
       map['paper_id'] = Variable<int>(paperId);
     }
     map['user_answer'] = Variable<int>(userAnswer);
+    if (!nullToAbsent || userAnswerJson != null) {
+      map['user_answer_json'] = Variable<String>(userAnswerJson);
+    }
+    map['grading_method'] = Variable<String>(gradingMethod);
     map['is_correct'] = Variable<bool>(isCorrect);
     map['time_spent_ms'] = Variable<int>(timeSpentMs);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -3922,6 +4084,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
           ? const Value.absent()
           : Value(paperId),
       userAnswer: Value(userAnswer),
+      userAnswerJson: userAnswerJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userAnswerJson),
+      gradingMethod: Value(gradingMethod),
       isCorrect: Value(isCorrect),
       timeSpentMs: Value(timeSpentMs),
       createdAt: Value(createdAt),
@@ -3938,6 +4104,8 @@ class Attempt extends DataClass implements Insertable<Attempt> {
       questionId: serializer.fromJson<int>(json['questionId']),
       paperId: serializer.fromJson<int?>(json['paperId']),
       userAnswer: serializer.fromJson<int>(json['userAnswer']),
+      userAnswerJson: serializer.fromJson<String?>(json['userAnswerJson']),
+      gradingMethod: serializer.fromJson<String>(json['gradingMethod']),
       isCorrect: serializer.fromJson<bool>(json['isCorrect']),
       timeSpentMs: serializer.fromJson<int>(json['timeSpentMs']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -3951,6 +4119,8 @@ class Attempt extends DataClass implements Insertable<Attempt> {
       'questionId': serializer.toJson<int>(questionId),
       'paperId': serializer.toJson<int?>(paperId),
       'userAnswer': serializer.toJson<int>(userAnswer),
+      'userAnswerJson': serializer.toJson<String?>(userAnswerJson),
+      'gradingMethod': serializer.toJson<String>(gradingMethod),
       'isCorrect': serializer.toJson<bool>(isCorrect),
       'timeSpentMs': serializer.toJson<int>(timeSpentMs),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -3962,6 +4132,8 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     int? questionId,
     Value<int?> paperId = const Value.absent(),
     int? userAnswer,
+    Value<String?> userAnswerJson = const Value.absent(),
+    String? gradingMethod,
     bool? isCorrect,
     int? timeSpentMs,
     DateTime? createdAt,
@@ -3970,6 +4142,10 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     questionId: questionId ?? this.questionId,
     paperId: paperId.present ? paperId.value : this.paperId,
     userAnswer: userAnswer ?? this.userAnswer,
+    userAnswerJson: userAnswerJson.present
+        ? userAnswerJson.value
+        : this.userAnswerJson,
+    gradingMethod: gradingMethod ?? this.gradingMethod,
     isCorrect: isCorrect ?? this.isCorrect,
     timeSpentMs: timeSpentMs ?? this.timeSpentMs,
     createdAt: createdAt ?? this.createdAt,
@@ -3984,6 +4160,12 @@ class Attempt extends DataClass implements Insertable<Attempt> {
       userAnswer: data.userAnswer.present
           ? data.userAnswer.value
           : this.userAnswer,
+      userAnswerJson: data.userAnswerJson.present
+          ? data.userAnswerJson.value
+          : this.userAnswerJson,
+      gradingMethod: data.gradingMethod.present
+          ? data.gradingMethod.value
+          : this.gradingMethod,
       isCorrect: data.isCorrect.present ? data.isCorrect.value : this.isCorrect,
       timeSpentMs: data.timeSpentMs.present
           ? data.timeSpentMs.value
@@ -3999,6 +4181,8 @@ class Attempt extends DataClass implements Insertable<Attempt> {
           ..write('questionId: $questionId, ')
           ..write('paperId: $paperId, ')
           ..write('userAnswer: $userAnswer, ')
+          ..write('userAnswerJson: $userAnswerJson, ')
+          ..write('gradingMethod: $gradingMethod, ')
           ..write('isCorrect: $isCorrect, ')
           ..write('timeSpentMs: $timeSpentMs, ')
           ..write('createdAt: $createdAt')
@@ -4012,6 +4196,8 @@ class Attempt extends DataClass implements Insertable<Attempt> {
     questionId,
     paperId,
     userAnswer,
+    userAnswerJson,
+    gradingMethod,
     isCorrect,
     timeSpentMs,
     createdAt,
@@ -4024,6 +4210,8 @@ class Attempt extends DataClass implements Insertable<Attempt> {
           other.questionId == this.questionId &&
           other.paperId == this.paperId &&
           other.userAnswer == this.userAnswer &&
+          other.userAnswerJson == this.userAnswerJson &&
+          other.gradingMethod == this.gradingMethod &&
           other.isCorrect == this.isCorrect &&
           other.timeSpentMs == this.timeSpentMs &&
           other.createdAt == this.createdAt);
@@ -4034,6 +4222,8 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
   final Value<int> questionId;
   final Value<int?> paperId;
   final Value<int> userAnswer;
+  final Value<String?> userAnswerJson;
+  final Value<String> gradingMethod;
   final Value<bool> isCorrect;
   final Value<int> timeSpentMs;
   final Value<DateTime> createdAt;
@@ -4042,6 +4232,8 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     this.questionId = const Value.absent(),
     this.paperId = const Value.absent(),
     this.userAnswer = const Value.absent(),
+    this.userAnswerJson = const Value.absent(),
+    this.gradingMethod = const Value.absent(),
     this.isCorrect = const Value.absent(),
     this.timeSpentMs = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -4051,6 +4243,8 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     required int questionId,
     this.paperId = const Value.absent(),
     required int userAnswer,
+    this.userAnswerJson = const Value.absent(),
+    this.gradingMethod = const Value.absent(),
     required bool isCorrect,
     required int timeSpentMs,
     required DateTime createdAt,
@@ -4064,6 +4258,8 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     Expression<int>? questionId,
     Expression<int>? paperId,
     Expression<int>? userAnswer,
+    Expression<String>? userAnswerJson,
+    Expression<String>? gradingMethod,
     Expression<bool>? isCorrect,
     Expression<int>? timeSpentMs,
     Expression<DateTime>? createdAt,
@@ -4073,6 +4269,8 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
       if (questionId != null) 'question_id': questionId,
       if (paperId != null) 'paper_id': paperId,
       if (userAnswer != null) 'user_answer': userAnswer,
+      if (userAnswerJson != null) 'user_answer_json': userAnswerJson,
+      if (gradingMethod != null) 'grading_method': gradingMethod,
       if (isCorrect != null) 'is_correct': isCorrect,
       if (timeSpentMs != null) 'time_spent_ms': timeSpentMs,
       if (createdAt != null) 'created_at': createdAt,
@@ -4084,6 +4282,8 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     Value<int>? questionId,
     Value<int?>? paperId,
     Value<int>? userAnswer,
+    Value<String?>? userAnswerJson,
+    Value<String>? gradingMethod,
     Value<bool>? isCorrect,
     Value<int>? timeSpentMs,
     Value<DateTime>? createdAt,
@@ -4093,6 +4293,8 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
       questionId: questionId ?? this.questionId,
       paperId: paperId ?? this.paperId,
       userAnswer: userAnswer ?? this.userAnswer,
+      userAnswerJson: userAnswerJson ?? this.userAnswerJson,
+      gradingMethod: gradingMethod ?? this.gradingMethod,
       isCorrect: isCorrect ?? this.isCorrect,
       timeSpentMs: timeSpentMs ?? this.timeSpentMs,
       createdAt: createdAt ?? this.createdAt,
@@ -4114,6 +4316,12 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
     if (userAnswer.present) {
       map['user_answer'] = Variable<int>(userAnswer.value);
     }
+    if (userAnswerJson.present) {
+      map['user_answer_json'] = Variable<String>(userAnswerJson.value);
+    }
+    if (gradingMethod.present) {
+      map['grading_method'] = Variable<String>(gradingMethod.value);
+    }
     if (isCorrect.present) {
       map['is_correct'] = Variable<bool>(isCorrect.value);
     }
@@ -4133,6 +4341,8 @@ class AttemptsCompanion extends UpdateCompanion<Attempt> {
           ..write('questionId: $questionId, ')
           ..write('paperId: $paperId, ')
           ..write('userAnswer: $userAnswer, ')
+          ..write('userAnswerJson: $userAnswerJson, ')
+          ..write('gradingMethod: $gradingMethod, ')
           ..write('isCorrect: $isCorrect, ')
           ..write('timeSpentMs: $timeSpentMs, ')
           ..write('createdAt: $createdAt')
@@ -4147,6 +4357,18 @@ class $MaterialDocsTable extends MaterialDocs
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $MaterialDocsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _examIdMeta = const VerificationMeta('examId');
+  @override
+  late final GeneratedColumn<int> examId = GeneratedColumn<int>(
+    'exam_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES exams (id)',
+    ),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -4192,7 +4414,13 @@ class $MaterialDocsTable extends MaterialDocs
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, title, rawText, parsedStatus];
+  List<GeneratedColumn> get $columns => [
+    examId,
+    id,
+    title,
+    rawText,
+    parsedStatus,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4205,6 +4433,12 @@ class $MaterialDocsTable extends MaterialDocs
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('exam_id')) {
+      context.handle(
+        _examIdMeta,
+        examId.isAcceptableOrUnknown(data['exam_id']!, _examIdMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
@@ -4244,6 +4478,10 @@ class $MaterialDocsTable extends MaterialDocs
   MaterialDoc map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return MaterialDoc(
+      examId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}exam_id'],
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -4270,11 +4508,13 @@ class $MaterialDocsTable extends MaterialDocs
 }
 
 class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
+  final int? examId;
   final int id;
   final String title;
   final String rawText;
   final String parsedStatus;
   const MaterialDoc({
+    this.examId,
     required this.id,
     required this.title,
     required this.rawText,
@@ -4283,6 +4523,9 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || examId != null) {
+      map['exam_id'] = Variable<int>(examId);
+    }
     map['id'] = Variable<int>(id);
     map['title'] = Variable<String>(title);
     map['raw_text'] = Variable<String>(rawText);
@@ -4292,6 +4535,9 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
 
   MaterialDocsCompanion toCompanion(bool nullToAbsent) {
     return MaterialDocsCompanion(
+      examId: examId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(examId),
       id: Value(id),
       title: Value(title),
       rawText: Value(rawText),
@@ -4305,6 +4551,7 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return MaterialDoc(
+      examId: serializer.fromJson<int?>(json['examId']),
       id: serializer.fromJson<int>(json['id']),
       title: serializer.fromJson<String>(json['title']),
       rawText: serializer.fromJson<String>(json['rawText']),
@@ -4315,6 +4562,7 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'examId': serializer.toJson<int?>(examId),
       'id': serializer.toJson<int>(id),
       'title': serializer.toJson<String>(title),
       'rawText': serializer.toJson<String>(rawText),
@@ -4323,11 +4571,13 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
   }
 
   MaterialDoc copyWith({
+    Value<int?> examId = const Value.absent(),
     int? id,
     String? title,
     String? rawText,
     String? parsedStatus,
   }) => MaterialDoc(
+    examId: examId.present ? examId.value : this.examId,
     id: id ?? this.id,
     title: title ?? this.title,
     rawText: rawText ?? this.rawText,
@@ -4335,6 +4585,7 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
   );
   MaterialDoc copyWithCompanion(MaterialDocsCompanion data) {
     return MaterialDoc(
+      examId: data.examId.present ? data.examId.value : this.examId,
       id: data.id.present ? data.id.value : this.id,
       title: data.title.present ? data.title.value : this.title,
       rawText: data.rawText.present ? data.rawText.value : this.rawText,
@@ -4347,6 +4598,7 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
   @override
   String toString() {
     return (StringBuffer('MaterialDoc(')
+          ..write('examId: $examId, ')
           ..write('id: $id, ')
           ..write('title: $title, ')
           ..write('rawText: $rawText, ')
@@ -4356,11 +4608,12 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
   }
 
   @override
-  int get hashCode => Object.hash(id, title, rawText, parsedStatus);
+  int get hashCode => Object.hash(examId, id, title, rawText, parsedStatus);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MaterialDoc &&
+          other.examId == this.examId &&
           other.id == this.id &&
           other.title == this.title &&
           other.rawText == this.rawText &&
@@ -4368,17 +4621,20 @@ class MaterialDoc extends DataClass implements Insertable<MaterialDoc> {
 }
 
 class MaterialDocsCompanion extends UpdateCompanion<MaterialDoc> {
+  final Value<int?> examId;
   final Value<int> id;
   final Value<String> title;
   final Value<String> rawText;
   final Value<String> parsedStatus;
   const MaterialDocsCompanion({
+    this.examId = const Value.absent(),
     this.id = const Value.absent(),
     this.title = const Value.absent(),
     this.rawText = const Value.absent(),
     this.parsedStatus = const Value.absent(),
   });
   MaterialDocsCompanion.insert({
+    this.examId = const Value.absent(),
     this.id = const Value.absent(),
     required String title,
     required String rawText,
@@ -4387,12 +4643,14 @@ class MaterialDocsCompanion extends UpdateCompanion<MaterialDoc> {
        rawText = Value(rawText),
        parsedStatus = Value(parsedStatus);
   static Insertable<MaterialDoc> custom({
+    Expression<int>? examId,
     Expression<int>? id,
     Expression<String>? title,
     Expression<String>? rawText,
     Expression<String>? parsedStatus,
   }) {
     return RawValuesInsertable({
+      if (examId != null) 'exam_id': examId,
       if (id != null) 'id': id,
       if (title != null) 'title': title,
       if (rawText != null) 'raw_text': rawText,
@@ -4401,12 +4659,14 @@ class MaterialDocsCompanion extends UpdateCompanion<MaterialDoc> {
   }
 
   MaterialDocsCompanion copyWith({
+    Value<int?>? examId,
     Value<int>? id,
     Value<String>? title,
     Value<String>? rawText,
     Value<String>? parsedStatus,
   }) {
     return MaterialDocsCompanion(
+      examId: examId ?? this.examId,
       id: id ?? this.id,
       title: title ?? this.title,
       rawText: rawText ?? this.rawText,
@@ -4417,6 +4677,9 @@ class MaterialDocsCompanion extends UpdateCompanion<MaterialDoc> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (examId.present) {
+      map['exam_id'] = Variable<int>(examId.value);
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -4435,6 +4698,7 @@ class MaterialDocsCompanion extends UpdateCompanion<MaterialDoc> {
   @override
   String toString() {
     return (StringBuffer('MaterialDocsCompanion(')
+          ..write('examId: $examId, ')
           ..write('id: $id, ')
           ..write('title: $title, ')
           ..write('rawText: $rawText, ')
@@ -4450,6 +4714,33 @@ class $UserConfigsTable extends UserConfigs
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $UserConfigsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _supportsVisionMeta = const VerificationMeta(
+    'supportsVision',
+  );
+  @override
+  late final GeneratedColumn<bool> supportsVision = GeneratedColumn<bool>(
+    'supports_vision',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("supports_vision" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _imageConfigJsonMeta = const VerificationMeta(
+    'imageConfigJson',
+  );
+  @override
+  late final GeneratedColumn<String> imageConfigJson = GeneratedColumn<String>(
+    'image_config_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -4493,7 +4784,14 @@ class $UserConfigsTable extends UserConfigs
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, apiKey, endpoint, model];
+  List<GeneratedColumn> get $columns => [
+    supportsVision,
+    imageConfigJson,
+    id,
+    apiKey,
+    endpoint,
+    model,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4506,6 +4804,24 @@ class $UserConfigsTable extends UserConfigs
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('supports_vision')) {
+      context.handle(
+        _supportsVisionMeta,
+        supportsVision.isAcceptableOrUnknown(
+          data['supports_vision']!,
+          _supportsVisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('image_config_json')) {
+      context.handle(
+        _imageConfigJsonMeta,
+        imageConfigJson.isAcceptableOrUnknown(
+          data['image_config_json']!,
+          _imageConfigJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
@@ -4542,6 +4858,14 @@ class $UserConfigsTable extends UserConfigs
   UserConfig map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return UserConfig(
+      supportsVision: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}supports_vision'],
+      )!,
+      imageConfigJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_config_json'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -4568,11 +4892,15 @@ class $UserConfigsTable extends UserConfigs
 }
 
 class UserConfig extends DataClass implements Insertable<UserConfig> {
+  final bool supportsVision;
+  final String imageConfigJson;
   final int id;
   final String apiKey;
   final String endpoint;
   final String model;
   const UserConfig({
+    required this.supportsVision,
+    required this.imageConfigJson,
     required this.id,
     required this.apiKey,
     required this.endpoint,
@@ -4581,6 +4909,8 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['supports_vision'] = Variable<bool>(supportsVision);
+    map['image_config_json'] = Variable<String>(imageConfigJson);
     map['id'] = Variable<int>(id);
     map['api_key'] = Variable<String>(apiKey);
     map['endpoint'] = Variable<String>(endpoint);
@@ -4590,6 +4920,8 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
 
   UserConfigsCompanion toCompanion(bool nullToAbsent) {
     return UserConfigsCompanion(
+      supportsVision: Value(supportsVision),
+      imageConfigJson: Value(imageConfigJson),
       id: Value(id),
       apiKey: Value(apiKey),
       endpoint: Value(endpoint),
@@ -4603,6 +4935,8 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return UserConfig(
+      supportsVision: serializer.fromJson<bool>(json['supportsVision']),
+      imageConfigJson: serializer.fromJson<String>(json['imageConfigJson']),
       id: serializer.fromJson<int>(json['id']),
       apiKey: serializer.fromJson<String>(json['apiKey']),
       endpoint: serializer.fromJson<String>(json['endpoint']),
@@ -4613,6 +4947,8 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'supportsVision': serializer.toJson<bool>(supportsVision),
+      'imageConfigJson': serializer.toJson<String>(imageConfigJson),
       'id': serializer.toJson<int>(id),
       'apiKey': serializer.toJson<String>(apiKey),
       'endpoint': serializer.toJson<String>(endpoint),
@@ -4621,11 +4957,15 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
   }
 
   UserConfig copyWith({
+    bool? supportsVision,
+    String? imageConfigJson,
     int? id,
     String? apiKey,
     String? endpoint,
     String? model,
   }) => UserConfig(
+    supportsVision: supportsVision ?? this.supportsVision,
+    imageConfigJson: imageConfigJson ?? this.imageConfigJson,
     id: id ?? this.id,
     apiKey: apiKey ?? this.apiKey,
     endpoint: endpoint ?? this.endpoint,
@@ -4633,6 +4973,12 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
   );
   UserConfig copyWithCompanion(UserConfigsCompanion data) {
     return UserConfig(
+      supportsVision: data.supportsVision.present
+          ? data.supportsVision.value
+          : this.supportsVision,
+      imageConfigJson: data.imageConfigJson.present
+          ? data.imageConfigJson.value
+          : this.imageConfigJson,
       id: data.id.present ? data.id.value : this.id,
       apiKey: data.apiKey.present ? data.apiKey.value : this.apiKey,
       endpoint: data.endpoint.present ? data.endpoint.value : this.endpoint,
@@ -4643,6 +4989,8 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
   @override
   String toString() {
     return (StringBuffer('UserConfig(')
+          ..write('supportsVision: $supportsVision, ')
+          ..write('imageConfigJson: $imageConfigJson, ')
           ..write('id: $id, ')
           ..write('apiKey: $apiKey, ')
           ..write('endpoint: $endpoint, ')
@@ -4652,11 +5000,14 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
   }
 
   @override
-  int get hashCode => Object.hash(id, apiKey, endpoint, model);
+  int get hashCode =>
+      Object.hash(supportsVision, imageConfigJson, id, apiKey, endpoint, model);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is UserConfig &&
+          other.supportsVision == this.supportsVision &&
+          other.imageConfigJson == this.imageConfigJson &&
           other.id == this.id &&
           other.apiKey == this.apiKey &&
           other.endpoint == this.endpoint &&
@@ -4664,17 +5015,23 @@ class UserConfig extends DataClass implements Insertable<UserConfig> {
 }
 
 class UserConfigsCompanion extends UpdateCompanion<UserConfig> {
+  final Value<bool> supportsVision;
+  final Value<String> imageConfigJson;
   final Value<int> id;
   final Value<String> apiKey;
   final Value<String> endpoint;
   final Value<String> model;
   const UserConfigsCompanion({
+    this.supportsVision = const Value.absent(),
+    this.imageConfigJson = const Value.absent(),
     this.id = const Value.absent(),
     this.apiKey = const Value.absent(),
     this.endpoint = const Value.absent(),
     this.model = const Value.absent(),
   });
   UserConfigsCompanion.insert({
+    this.supportsVision = const Value.absent(),
+    this.imageConfigJson = const Value.absent(),
     this.id = const Value.absent(),
     required String apiKey,
     required String endpoint,
@@ -4683,12 +5040,16 @@ class UserConfigsCompanion extends UpdateCompanion<UserConfig> {
        endpoint = Value(endpoint),
        model = Value(model);
   static Insertable<UserConfig> custom({
+    Expression<bool>? supportsVision,
+    Expression<String>? imageConfigJson,
     Expression<int>? id,
     Expression<String>? apiKey,
     Expression<String>? endpoint,
     Expression<String>? model,
   }) {
     return RawValuesInsertable({
+      if (supportsVision != null) 'supports_vision': supportsVision,
+      if (imageConfigJson != null) 'image_config_json': imageConfigJson,
       if (id != null) 'id': id,
       if (apiKey != null) 'api_key': apiKey,
       if (endpoint != null) 'endpoint': endpoint,
@@ -4697,12 +5058,16 @@ class UserConfigsCompanion extends UpdateCompanion<UserConfig> {
   }
 
   UserConfigsCompanion copyWith({
+    Value<bool>? supportsVision,
+    Value<String>? imageConfigJson,
     Value<int>? id,
     Value<String>? apiKey,
     Value<String>? endpoint,
     Value<String>? model,
   }) {
     return UserConfigsCompanion(
+      supportsVision: supportsVision ?? this.supportsVision,
+      imageConfigJson: imageConfigJson ?? this.imageConfigJson,
       id: id ?? this.id,
       apiKey: apiKey ?? this.apiKey,
       endpoint: endpoint ?? this.endpoint,
@@ -4713,6 +5078,12 @@ class UserConfigsCompanion extends UpdateCompanion<UserConfig> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (supportsVision.present) {
+      map['supports_vision'] = Variable<bool>(supportsVision.value);
+    }
+    if (imageConfigJson.present) {
+      map['image_config_json'] = Variable<String>(imageConfigJson.value);
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -4731,6 +5102,8 @@ class UserConfigsCompanion extends UpdateCompanion<UserConfig> {
   @override
   String toString() {
     return (StringBuffer('UserConfigsCompanion(')
+          ..write('supportsVision: $supportsVision, ')
+          ..write('imageConfigJson: $imageConfigJson, ')
           ..write('id: $id, ')
           ..write('apiKey: $apiKey, ')
           ..write('endpoint: $endpoint, ')
@@ -4854,6 +5227,24 @@ final class $$ExamsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$MaterialDocsTable, List<MaterialDoc>>
+  _materialDocsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.materialDocs,
+    aliasName: 'exams__id__material_docs__exam_id',
+  );
+
+  $$MaterialDocsTableProcessedTableManager get materialDocsRefs {
+    final manager = $$MaterialDocsTableTableManager(
+      $_db,
+      $_db.materialDocs,
+    ).filter((f) => f.examId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_materialDocsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ExamsTableFilterComposer extends Composer<_$AppDatabase, $ExamsTable> {
@@ -4955,6 +5346,31 @@ class $$ExamsTableFilterComposer extends Composer<_$AppDatabase, $ExamsTable> {
           }) => $$PapersTableFilterComposer(
             $db: $db,
             $table: $db.papers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> materialDocsRefs(
+    Expression<bool> Function($$MaterialDocsTableFilterComposer f) f,
+  ) {
+    final $$MaterialDocsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.materialDocs,
+      getReferencedColumn: (t) => t.examId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MaterialDocsTableFilterComposer(
+            $db: $db,
+            $table: $db.materialDocs,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5104,6 +5520,31 @@ class $$ExamsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> materialDocsRefs<T extends Object>(
+    Expression<T> Function($$MaterialDocsTableAnnotationComposer a) f,
+  ) {
+    final $$MaterialDocsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.materialDocs,
+      getReferencedColumn: (t) => t.examId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MaterialDocsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.materialDocs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ExamsTableTableManager
@@ -5123,6 +5564,7 @@ class $$ExamsTableTableManager
             bool modulesRefs,
             bool kpGroupsRefs,
             bool papersRefs,
+            bool materialDocsRefs,
           })
         > {
   $$ExamsTableTableManager(_$AppDatabase db, $ExamsTable table)
@@ -5177,6 +5619,7 @@ class $$ExamsTableTableManager
                 modulesRefs = false,
                 kpGroupsRefs = false,
                 papersRefs = false,
+                materialDocsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -5184,6 +5627,7 @@ class $$ExamsTableTableManager
                     if (modulesRefs) db.modules,
                     if (kpGroupsRefs) db.kpGroups,
                     if (papersRefs) db.papers,
+                    if (materialDocsRefs) db.materialDocs,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -5240,6 +5684,26 @@ class $$ExamsTableTableManager
                           referencedColumn: 'exam_id',
                           typedResults: items,
                         ),
+                      if (materialDocsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Exam,
+                          $ExamsTable,
+                          MaterialDoc,
+                          $MaterialDocsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ExamsTableReferences
+                              ._materialDocsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ExamsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).materialDocsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'exam_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -5264,6 +5728,7 @@ typedef $$ExamsTableProcessedTableManager =
         bool modulesRefs,
         bool kpGroupsRefs,
         bool papersRefs,
+        bool materialDocsRefs,
       })
     >;
 typedef $$ModulesTableCreateCompanionBuilder = ModulesCompanion Function({
@@ -7571,6 +8036,7 @@ typedef $$KpGroupItemsTableProcessedTableManager =
     >;
 typedef $$SyllabusItemsTableCreateCompanionBuilder =
     SyllabusItemsCompanion Function({
+      Value<double> weight,
       Value<int> id,
       required int knowledgePointId,
       required String requirement,
@@ -7578,6 +8044,7 @@ typedef $$SyllabusItemsTableCreateCompanionBuilder =
     });
 typedef $$SyllabusItemsTableUpdateCompanionBuilder =
     SyllabusItemsCompanion Function({
+      Value<double> weight,
       Value<int> id,
       Value<int> knowledgePointId,
       Value<String> requirement,
@@ -7609,6 +8076,24 @@ final class $$SyllabusItemsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<$QuestionsTable, List<Question>>
+  _questionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.questions,
+    aliasName: 'syllabus_items__id__questions__syllabus_item_id',
+  );
+
+  $$QuestionsTableProcessedTableManager get questionsRefs {
+    final manager = $$QuestionsTableTableManager(
+      $_db,
+      $_db.questions,
+    ).filter((f) => f.syllabusItemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_questionsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SyllabusItemsTableFilterComposer
@@ -7620,6 +8105,11 @@ class $$SyllabusItemsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<double> get weight => $composableBuilder(
+    column: $table.weight,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -7657,6 +8147,31 @@ class $$SyllabusItemsTableFilterComposer
     );
     return composer;
   }
+
+  Expression<bool> questionsRefs(
+    Expression<bool> Function($$QuestionsTableFilterComposer f) f,
+  ) {
+    final $$QuestionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.questions,
+      getReferencedColumn: (t) => t.syllabusItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$QuestionsTableFilterComposer(
+            $db: $db,
+            $table: $db.questions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SyllabusItemsTableOrderingComposer
@@ -7668,6 +8183,11 @@ class $$SyllabusItemsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<double> get weight => $composableBuilder(
+    column: $table.weight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -7716,6 +8236,9 @@ class $$SyllabusItemsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<double> get weight =>
+      $composableBuilder(column: $table.weight, builder: (column) => column);
+
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -7749,6 +8272,31 @@ class $$SyllabusItemsTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> questionsRefs<T extends Object>(
+    Expression<T> Function($$QuestionsTableAnnotationComposer a) f,
+  ) {
+    final $$QuestionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.questions,
+      getReferencedColumn: (t) => t.syllabusItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$QuestionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.questions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SyllabusItemsTableTableManager
@@ -7764,7 +8312,7 @@ class $$SyllabusItemsTableTableManager
           $$SyllabusItemsTableUpdateCompanionBuilder,
           (SyllabusItem, $$SyllabusItemsTableReferences),
           SyllabusItem,
-          PrefetchHooks Function({bool knowledgePointId})
+          PrefetchHooks Function({bool knowledgePointId, bool questionsRefs})
         > {
   $$SyllabusItemsTableTableManager(_$AppDatabase db, $SyllabusItemsTable table)
     : super(
@@ -7779,11 +8327,13 @@ class $$SyllabusItemsTableTableManager
               $$SyllabusItemsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<double> weight = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<int> knowledgePointId = const Value.absent(),
                 Value<String> requirement = const Value.absent(),
                 Value<String> content = const Value.absent(),
               }) => SyllabusItemsCompanion(
+                weight: weight,
                 id: id,
                 knowledgePointId: knowledgePointId,
                 requirement: requirement,
@@ -7791,11 +8341,13 @@ class $$SyllabusItemsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<double> weight = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required int knowledgePointId,
                 required String requirement,
                 required String content,
               }) => SyllabusItemsCompanion.insert(
+                weight: weight,
                 id: id,
                 knowledgePointId: knowledgePointId,
                 requirement: requirement,
@@ -7809,45 +8361,67 @@ class $$SyllabusItemsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({knowledgePointId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (knowledgePointId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.knowledgePointId,
-                        referencedTable: $$SyllabusItemsTableReferences
-                            ._knowledgePointIdTable(db),
-                        referencedColumn: $$SyllabusItemsTableReferences
-                            ._knowledgePointIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({knowledgePointId = false, questionsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [if (questionsRefs) db.questions],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (knowledgePointId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.knowledgePointId,
+                            referencedTable: $$SyllabusItemsTableReferences
+                                ._knowledgePointIdTable(db),
+                            referencedColumn: $$SyllabusItemsTableReferences
+                                ._knowledgePointIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (questionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SyllabusItem,
+                          $SyllabusItemsTable,
+                          Question,
+                          $QuestionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SyllabusItemsTableReferences
+                              ._questionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SyllabusItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).questionsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'syllabus_item_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -7864,9 +8438,10 @@ typedef $$SyllabusItemsTableProcessedTableManager =
       $$SyllabusItemsTableUpdateCompanionBuilder,
       (SyllabusItem, $$SyllabusItemsTableReferences),
       SyllabusItem,
-      PrefetchHooks Function({bool knowledgePointId})
+      PrefetchHooks Function({bool knowledgePointId, bool questionsRefs})
     >;
 typedef $$QuestionsTableCreateCompanionBuilder = QuestionsCompanion Function({
+  Value<int?> syllabusItemId,
   Value<int> id,
   required int moduleId,
   Value<int?> chapterId,
@@ -7883,6 +8458,7 @@ typedef $$QuestionsTableCreateCompanionBuilder = QuestionsCompanion Function({
   Value<bool> hasFigure,
 });
 typedef $$QuestionsTableUpdateCompanionBuilder = QuestionsCompanion Function({
+  Value<int?> syllabusItemId,
   Value<int> id,
   Value<int> moduleId,
   Value<int?> chapterId,
@@ -7902,6 +8478,24 @@ typedef $$QuestionsTableUpdateCompanionBuilder = QuestionsCompanion Function({
 final class $$QuestionsTableReferences
     extends BaseReferences<_$AppDatabase, $QuestionsTable, Question> {
   $$QuestionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SyllabusItemsTable _syllabusItemIdTable(_$AppDatabase db) => db
+      .syllabusItems
+      .createAlias('questions__syllabus_item_id__syllabus_items__id');
+
+  $$SyllabusItemsTableProcessedTableManager? get syllabusItemId {
+    final $_column = $_itemColumn<int>('syllabus_item_id');
+    if ($_column == null) return null;
+    final manager = $$SyllabusItemsTableTableManager(
+      $_db,
+      $_db.syllabusItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_syllabusItemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static $ModulesTable _moduleIdTable(_$AppDatabase db) =>
       db.modules.createAlias('questions__module_id__modules__id');
@@ -8056,6 +8650,29 @@ class $$QuestionsTableFilterComposer
     column: $table.hasFigure,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$SyllabusItemsTableFilterComposer get syllabusItemId {
+    final $$SyllabusItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.syllabusItemId,
+      referencedTable: $db.syllabusItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SyllabusItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.syllabusItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   $$ModulesTableFilterComposer get moduleId {
     final $$ModulesTableFilterComposer composer = $composerBuilder(
@@ -8241,6 +8858,29 @@ class $$QuestionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  $$SyllabusItemsTableOrderingComposer get syllabusItemId {
+    final $$SyllabusItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.syllabusItemId,
+      referencedTable: $db.syllabusItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SyllabusItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.syllabusItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   $$ModulesTableOrderingComposer get moduleId {
     final $$ModulesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8364,6 +9004,29 @@ class $$QuestionsTableAnnotationComposer
 
   GeneratedColumn<bool> get hasFigure =>
       $composableBuilder(column: $table.hasFigure, builder: (column) => column);
+
+  $$SyllabusItemsTableAnnotationComposer get syllabusItemId {
+    final $$SyllabusItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.syllabusItemId,
+      referencedTable: $db.syllabusItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SyllabusItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.syllabusItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   $$ModulesTableAnnotationComposer get moduleId {
     final $$ModulesTableAnnotationComposer composer = $composerBuilder(
@@ -8499,6 +9162,7 @@ class $$QuestionsTableTableManager
           (Question, $$QuestionsTableReferences),
           Question,
           PrefetchHooks Function({
+            bool syllabusItemId,
             bool moduleId,
             bool chapterId,
             bool knowledgePointId,
@@ -8519,6 +9183,7 @@ class $$QuestionsTableTableManager
               $$QuestionsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<int?> syllabusItemId = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<int> moduleId = const Value.absent(),
                 Value<int?> chapterId = const Value.absent(),
@@ -8534,6 +9199,7 @@ class $$QuestionsTableTableManager
                 Value<String?> imagesJson = const Value.absent(),
                 Value<bool> hasFigure = const Value.absent(),
               }) => QuestionsCompanion(
+                syllabusItemId: syllabusItemId,
                 id: id,
                 moduleId: moduleId,
                 chapterId: chapterId,
@@ -8551,6 +9217,7 @@ class $$QuestionsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<int?> syllabusItemId = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required int moduleId,
                 Value<int?> chapterId = const Value.absent(),
@@ -8566,6 +9233,7 @@ class $$QuestionsTableTableManager
                 Value<String?> imagesJson = const Value.absent(),
                 Value<bool> hasFigure = const Value.absent(),
               }) => QuestionsCompanion.insert(
+                syllabusItemId: syllabusItemId,
                 id: id,
                 moduleId: moduleId,
                 chapterId: chapterId,
@@ -8591,6 +9259,7 @@ class $$QuestionsTableTableManager
               .toList(),
           prefetchHooksCallback:
               ({
+                syllabusItemId = false,
                 moduleId = false,
                 chapterId = false,
                 knowledgePointId = false,
@@ -8619,6 +9288,17 @@ class $$QuestionsTableTableManager
                           dynamic
                         >
                       >(state) {
+                        if (syllabusItemId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.syllabusItemId,
+                            referencedTable: $$QuestionsTableReferences
+                                ._syllabusItemIdTable(db),
+                            referencedColumn: $$QuestionsTableReferences
+                                ._syllabusItemIdTable(db)
+                                .id,
+                          ) as T;
+                        }
                         if (moduleId) {
                           state = state.withJoin(
                             currentTable: table,
@@ -8718,6 +9398,7 @@ typedef $$QuestionsTableProcessedTableManager =
       (Question, $$QuestionsTableReferences),
       Question,
       PrefetchHooks Function({
+        bool syllabusItemId,
         bool moduleId,
         bool chapterId,
         bool knowledgePointId,
@@ -9613,6 +10294,8 @@ typedef $$AttemptsTableCreateCompanionBuilder = AttemptsCompanion Function({
   required int questionId,
   Value<int?> paperId,
   required int userAnswer,
+  Value<String?> userAnswerJson,
+  Value<String> gradingMethod,
   required bool isCorrect,
   required int timeSpentMs,
   required DateTime createdAt,
@@ -9622,6 +10305,8 @@ typedef $$AttemptsTableUpdateCompanionBuilder = AttemptsCompanion Function({
   Value<int> questionId,
   Value<int?> paperId,
   Value<int> userAnswer,
+  Value<String?> userAnswerJson,
+  Value<String> gradingMethod,
   Value<bool> isCorrect,
   Value<int> timeSpentMs,
   Value<DateTime> createdAt,
@@ -9682,6 +10367,16 @@ class $$AttemptsTableFilterComposer
 
   ColumnFilters<int> get userAnswer => $composableBuilder(
     column: $table.userAnswer,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userAnswerJson => $composableBuilder(
+    column: $table.userAnswerJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gradingMethod => $composableBuilder(
+    column: $table.gradingMethod,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9766,6 +10461,16 @@ class $$AttemptsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get userAnswerJson => $composableBuilder(
+    column: $table.userAnswerJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get gradingMethod => $composableBuilder(
+    column: $table.gradingMethod,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isCorrect => $composableBuilder(
     column: $table.isCorrect,
     builder: (column) => ColumnOrderings(column),
@@ -9842,6 +10547,16 @@ class $$AttemptsTableAnnotationComposer
 
   GeneratedColumn<int> get userAnswer => $composableBuilder(
     column: $table.userAnswer,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get userAnswerJson => $composableBuilder(
+    column: $table.userAnswerJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get gradingMethod => $composableBuilder(
+    column: $table.gradingMethod,
     builder: (column) => column,
   );
 
@@ -9935,6 +10650,8 @@ class $$AttemptsTableTableManager
                 Value<int> questionId = const Value.absent(),
                 Value<int?> paperId = const Value.absent(),
                 Value<int> userAnswer = const Value.absent(),
+                Value<String?> userAnswerJson = const Value.absent(),
+                Value<String> gradingMethod = const Value.absent(),
                 Value<bool> isCorrect = const Value.absent(),
                 Value<int> timeSpentMs = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -9943,6 +10660,8 @@ class $$AttemptsTableTableManager
                 questionId: questionId,
                 paperId: paperId,
                 userAnswer: userAnswer,
+                userAnswerJson: userAnswerJson,
+                gradingMethod: gradingMethod,
                 isCorrect: isCorrect,
                 timeSpentMs: timeSpentMs,
                 createdAt: createdAt,
@@ -9953,6 +10672,8 @@ class $$AttemptsTableTableManager
                 required int questionId,
                 Value<int?> paperId = const Value.absent(),
                 required int userAnswer,
+                Value<String?> userAnswerJson = const Value.absent(),
+                Value<String> gradingMethod = const Value.absent(),
                 required bool isCorrect,
                 required int timeSpentMs,
                 required DateTime createdAt,
@@ -9961,6 +10682,8 @@ class $$AttemptsTableTableManager
                 questionId: questionId,
                 paperId: paperId,
                 userAnswer: userAnswer,
+                userAnswerJson: userAnswerJson,
+                gradingMethod: gradingMethod,
                 isCorrect: isCorrect,
                 timeSpentMs: timeSpentMs,
                 createdAt: createdAt,
@@ -10043,6 +10766,7 @@ typedef $$AttemptsTableProcessedTableManager =
     >;
 typedef $$MaterialDocsTableCreateCompanionBuilder =
     MaterialDocsCompanion Function({
+      Value<int?> examId,
       Value<int> id,
       required String title,
       required String rawText,
@@ -10050,11 +10774,34 @@ typedef $$MaterialDocsTableCreateCompanionBuilder =
     });
 typedef $$MaterialDocsTableUpdateCompanionBuilder =
     MaterialDocsCompanion Function({
+      Value<int?> examId,
       Value<int> id,
       Value<String> title,
       Value<String> rawText,
       Value<String> parsedStatus,
     });
+
+final class $$MaterialDocsTableReferences
+    extends BaseReferences<_$AppDatabase, $MaterialDocsTable, MaterialDoc> {
+  $$MaterialDocsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ExamsTable _examIdTable(_$AppDatabase db) =>
+      db.exams.createAlias('material_docs__exam_id__exams__id');
+
+  $$ExamsTableProcessedTableManager? get examId {
+    final $_column = $_itemColumn<int>('exam_id');
+    if ($_column == null) return null;
+    final manager = $$ExamsTableTableManager(
+      $_db,
+      $_db.exams,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_examIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
 
 class $$MaterialDocsTableFilterComposer
     extends Composer<_$AppDatabase, $MaterialDocsTable> {
@@ -10084,6 +10831,29 @@ class $$MaterialDocsTableFilterComposer
     column: $table.parsedStatus,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$ExamsTableFilterComposer get examId {
+    final $$ExamsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.examId,
+      referencedTable: $db.exams,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExamsTableFilterComposer(
+            $db: $db,
+            $table: $db.exams,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$MaterialDocsTableOrderingComposer
@@ -10114,6 +10884,29 @@ class $$MaterialDocsTableOrderingComposer
     column: $table.parsedStatus,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$ExamsTableOrderingComposer get examId {
+    final $$ExamsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.examId,
+      referencedTable: $db.exams,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExamsTableOrderingComposer(
+            $db: $db,
+            $table: $db.exams,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$MaterialDocsTableAnnotationComposer
@@ -10138,6 +10931,29 @@ class $$MaterialDocsTableAnnotationComposer
     column: $table.parsedStatus,
     builder: (column) => column,
   );
+
+  $$ExamsTableAnnotationComposer get examId {
+    final $$ExamsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.examId,
+      referencedTable: $db.exams,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExamsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.exams,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$MaterialDocsTableTableManager
@@ -10151,12 +10967,9 @@ class $$MaterialDocsTableTableManager
           $$MaterialDocsTableAnnotationComposer,
           $$MaterialDocsTableCreateCompanionBuilder,
           $$MaterialDocsTableUpdateCompanionBuilder,
-          (
-            MaterialDoc,
-            BaseReferences<_$AppDatabase, $MaterialDocsTable, MaterialDoc>,
-          ),
+          (MaterialDoc, $$MaterialDocsTableReferences),
           MaterialDoc,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool examId})
         > {
   $$MaterialDocsTableTableManager(_$AppDatabase db, $MaterialDocsTable table)
     : super(
@@ -10171,11 +10984,13 @@ class $$MaterialDocsTableTableManager
               $$MaterialDocsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<int?> examId = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> rawText = const Value.absent(),
                 Value<String> parsedStatus = const Value.absent(),
               }) => MaterialDocsCompanion(
+                examId: examId,
                 id: id,
                 title: title,
                 rawText: rawText,
@@ -10183,11 +10998,13 @@ class $$MaterialDocsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<int?> examId = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required String title,
                 required String rawText,
                 required String parsedStatus,
               }) => MaterialDocsCompanion.insert(
+                examId: examId,
                 id: id,
                 title: title,
                 rawText: rawText,
@@ -10197,15 +11014,49 @@ class $$MaterialDocsTableTableManager
               .map(
                 (e) => (
                   e.readTable<$MaterialDocsTable, MaterialDoc>(table),
-                  BaseReferences<
-                    _$AppDatabase,
-                    $MaterialDocsTable,
-                    MaterialDoc
-                  >(db, table, e),
+                  $$MaterialDocsTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({examId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (examId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.examId,
+                        referencedTable: $$MaterialDocsTableReferences
+                            ._examIdTable(db),
+                        referencedColumn: $$MaterialDocsTableReferences
+                            ._examIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ),
       );
 }
@@ -10220,15 +11071,14 @@ typedef $$MaterialDocsTableProcessedTableManager =
       $$MaterialDocsTableAnnotationComposer,
       $$MaterialDocsTableCreateCompanionBuilder,
       $$MaterialDocsTableUpdateCompanionBuilder,
-      (
-        MaterialDoc,
-        BaseReferences<_$AppDatabase, $MaterialDocsTable, MaterialDoc>,
-      ),
+      (MaterialDoc, $$MaterialDocsTableReferences),
       MaterialDoc,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool examId})
     >;
 typedef $$UserConfigsTableCreateCompanionBuilder =
     UserConfigsCompanion Function({
+      Value<bool> supportsVision,
+      Value<String> imageConfigJson,
       Value<int> id,
       required String apiKey,
       required String endpoint,
@@ -10236,6 +11086,8 @@ typedef $$UserConfigsTableCreateCompanionBuilder =
     });
 typedef $$UserConfigsTableUpdateCompanionBuilder =
     UserConfigsCompanion Function({
+      Value<bool> supportsVision,
+      Value<String> imageConfigJson,
       Value<int> id,
       Value<String> apiKey,
       Value<String> endpoint,
@@ -10251,6 +11103,16 @@ class $$UserConfigsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<bool> get supportsVision => $composableBuilder(
+    column: $table.supportsVision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imageConfigJson => $composableBuilder(
+    column: $table.imageConfigJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -10281,6 +11143,16 @@ class $$UserConfigsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<bool> get supportsVision => $composableBuilder(
+    column: $table.supportsVision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imageConfigJson => $composableBuilder(
+    column: $table.imageConfigJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -10311,6 +11183,16 @@ class $$UserConfigsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<bool> get supportsVision => $composableBuilder(
+    column: $table.supportsVision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get imageConfigJson => $composableBuilder(
+    column: $table.imageConfigJson,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -10355,11 +11237,15 @@ class $$UserConfigsTableTableManager
               $$UserConfigsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<bool> supportsVision = const Value.absent(),
+                Value<String> imageConfigJson = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String> apiKey = const Value.absent(),
                 Value<String> endpoint = const Value.absent(),
                 Value<String> model = const Value.absent(),
               }) => UserConfigsCompanion(
+                supportsVision: supportsVision,
+                imageConfigJson: imageConfigJson,
                 id: id,
                 apiKey: apiKey,
                 endpoint: endpoint,
@@ -10367,11 +11253,15 @@ class $$UserConfigsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<bool> supportsVision = const Value.absent(),
+                Value<String> imageConfigJson = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required String apiKey,
                 required String endpoint,
                 required String model,
               }) => UserConfigsCompanion.insert(
+                supportsVision: supportsVision,
+                imageConfigJson: imageConfigJson,
                 id: id,
                 apiKey: apiKey,
                 endpoint: endpoint,

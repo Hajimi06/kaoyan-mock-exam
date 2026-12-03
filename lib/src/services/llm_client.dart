@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:http/http.dart' as http;
 
 class LLMException implements Exception {
@@ -9,42 +11,89 @@ class LLMException implements Exception {
 }
 
 abstract class LLMClient {
-  Future<String> generateJson({required String systemPrompt, required String userPrompt});
+  Future<String> generateJson({
+    required String systemPrompt,
+    required String userPrompt,
+  });
 }
 
-class OpenAICompatibleClient implements LLMClient {
+abstract class VisionLLMClient implements LLMClient {
+  bool get supportsVision;
+  Future<String> generateJsonWithImage({
+    required String systemPrompt,
+    required String userPrompt,
+    required Uint8List image,
+  });
+}
+
+class OpenAICompatibleClient implements VisionLLMClient {
   final http.Client _http;
   final String endpoint;
   final String apiKey;
   final String model;
+  final Duration requestTimeout;
+  @override
+  final bool supportsVision;
   OpenAICompatibleClient({
     required this.endpoint,
     required this.apiKey,
     required this.model,
+    this.supportsVision = false,
+    this.requestTimeout = const Duration(seconds: 90),
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
   @override
-  Future<String> generateJson({required String systemPrompt, required String userPrompt}) async {
+  Future<String> generateJson({
+    required String systemPrompt,
+    required String userPrompt,
+  }) => _request(systemPrompt, userPrompt);
+
+  @override
+  Future<String> generateJsonWithImage({
+    required String systemPrompt,
+    required String userPrompt,
+    required Uint8List image,
+  }) {
+    if (!supportsVision) throw LLMException('请先在全局设置确认模型支持图片输入');
+    return _request(systemPrompt, [
+      {'type': 'text', 'text': userPrompt},
+      {
+        'type': 'image_url',
+        'image_url': {'url': 'data:image/png;base64,${base64Encode(image)}'},
+      },
+    ]);
+  }
+
+  Future<String> _request(String systemPrompt, dynamic userContent) async {
     final resp = await _http
         .post(
-          Uri.parse('$endpoint/chat/completions'),
-          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $apiKey'},
+          Uri.parse(
+            '${endpoint.replaceAll(RegExp(r'/+$'), '')}/chat/completions',
+          ),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $apiKey',
+          },
           body: jsonEncode({
             'model': model,
             'messages': [
               {'role': 'system', 'content': systemPrompt},
-              {'role': 'user', 'content': userPrompt},
+              {'role': 'user', 'content': userContent},
             ],
             'response_format': {'type': 'json_object'},
-            'temperature': 0.7,
+            'temperature': .7,
           }),
         )
-        .timeout(const Duration(seconds: 60));
-    if (resp.statusCode != 200) throw LLMException('API ${resp.statusCode}: ${resp.body}');
-    final body = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+        .timeout(requestTimeout);
+    if (resp.statusCode != 200) {
+      throw LLMException('API ${resp.statusCode}: ${resp.body}');
+    }
+    final body =
+        jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
     final choices = body['choices'] as List;
     if (choices.isEmpty) throw LLMException('无 choices');
-    return (choices.first as Map<String, dynamic>)['message']['content'] as String;
+    return (choices.first as Map<String, dynamic>)['message']['content']
+        as String;
   }
 }

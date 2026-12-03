@@ -1,15 +1,18 @@
 import 'dart:convert';
+
 import '../models/models.dart';
 
 const _template = '''
 {
   "questions": [
     {
+      "subject": "",
+      "knowledgePoints": [],
       "type": "单选",
       "stem": "在单链表中删除某结点后继的时间复杂度是（　）。",
       "options": ["O(1)", "O(n)", "O(log n)", "O(n^2)"],
       "answer": 0,
-      "images": ["C:/path/to/二叉树.png"],
+      "images": ["images/二叉树.png"],
       "explanation": "修改 next 指针即可。",
       "difficulty": "easy"
     },
@@ -39,7 +42,11 @@ const _template = '''
 String buildQuestionJsonTemplate() => _template;
 
 /// 解析 JSON 文本为题目列表。`moduleId` 为这些题目归属的模块。
-List<QuestionData> parseQuestionsJson(String text, int moduleId) {
+List<QuestionData> parseQuestionsJson(
+  String text,
+  int moduleId, {
+  Map<String, int> subjects = const {},
+}) {
   final dynamic root;
   try {
     root = jsonDecode(text);
@@ -57,12 +64,32 @@ List<QuestionData> parseQuestionsJson(String text, int moduleId) {
     if (e is! Map<String, dynamic>) {
       throw FormatException('第 ${i + 1} 题必须是对象');
     }
-    out.add(_parseOne(e, moduleId, i + 1));
+    final subject = e['subject'];
+    if (subject != null && subject is! String) {
+      throw FormatException('第 ${i + 1} 题：subject必须是科目名称');
+    }
+    final name = (subject as String? ?? '').trim();
+    final resolved = name.isEmpty ? moduleId : subjects[name];
+    if (resolved == null) {
+      throw FormatException('第 ${i + 1} 题：当前配置找不到科目“$name”，请核对名称');
+    }
+    final points = e['knowledgePoints'];
+    if (points != null &&
+        (points is! List ||
+            points.any((p) => p is! String || p.trim().isEmpty))) {
+      throw FormatException('第 ${i + 1} 题：knowledgePoints必须是非空名称组成的数组');
+    }
+    out.add(_parseOne(e, resolved, i + 1));
   }
   return out;
 }
 
 QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
+  final points = ((j['knowledgePoints'] as List?) ?? const [])
+      .cast<String>()
+      .map((p) => p.trim())
+      .toSet()
+      .toList();
   final type = j['type'] as String?;
   final stem = (j['stem'] as String? ?? '').trim();
   if (stem.isEmpty) throw FormatException('第 $idx 题缺少题干');
@@ -80,6 +107,7 @@ QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
         throw FormatException('$prefix：单选 answer 越界');
       }
       return QuestionData(
+        knowledgePoints: points,
         moduleId: moduleId,
         stem: stem,
         options: options,
@@ -101,9 +129,12 @@ QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
           .map((e) => e is int ? e : throw FormatException('$prefix：多选下标必须是整数'))
           .toList();
       for (final a in indices) {
-        if (a < 0 || a >= options.length) throw FormatException('$prefix：多选下标越界');
+        if (a < 0 || a >= options.length) {
+          throw FormatException('$prefix：多选下标越界');
+        }
       }
       return QuestionData(
+        knowledgePoints: points,
         moduleId: moduleId,
         stem: stem,
         options: options,
@@ -122,11 +153,14 @@ QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
       if (answers is! List || answers.isEmpty) {
         throw FormatException('$prefix：$type题需要 answers 数组');
       }
-      final ansStrings = answers.map((e) => (e as String? ?? '').trim()).toList();
+      final ansStrings = answers
+          .map((e) => (e as String? ?? '').trim())
+          .toList();
       if (ansStrings.any((e) => e.isEmpty)) {
         throw FormatException('$prefix：答案不能为空');
       }
       return QuestionData(
+        knowledgePoints: points,
         moduleId: moduleId,
         stem: stem,
         options: const [],
@@ -156,5 +190,8 @@ List<String> _parseImages(Map<String, dynamic> j) {
   final images = j['images'];
   if (images == null) return const [];
   if (images is! List) throw const FormatException('images 必须是路径数组');
-  return images.map((e) => (e as String? ?? '').trim()).where((e) => e.isNotEmpty).toList();
+  return images
+      .map((e) => (e as String? ?? '').trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
 }

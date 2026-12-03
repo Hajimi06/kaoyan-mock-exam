@@ -1,14 +1,24 @@
+import '../data/requirement_repository.dart';
+import '../data/generation_repository.dart';
+import '../data/outline_repository.dart';
+import 'outline_forest_view.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/models.dart';
 import '../services/knowledge_tree_builder.dart';
 import '../services/llm_client.dart';
 import 'providers.dart';
+import 'word_material_dialog.dart';
+import 'syllabus_import_dialog.dart';
+import '../design_system/design_system.dart';
 
 class KnowledgeTreeScreen extends ConsumerStatefulWidget {
   const KnowledgeTreeScreen({super.key});
   @override
-  ConsumerState<KnowledgeTreeScreen> createState() => _KnowledgeTreeScreenState();
+  ConsumerState<KnowledgeTreeScreen> createState() =>
+      _KnowledgeTreeScreenState();
 }
 
 class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
@@ -18,8 +28,10 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
   Map<int, int> _realCounts = {};
   Map<int, List<SyllabusItemInfo>> _syllabusByKp = {};
   bool _loading = true;
+  bool _importingSyllabus = false;
   bool _expandAll = false;
   int _expandToken = 0;
+  int _forestRevision = 0;
 
   @override
   void initState() {
@@ -43,7 +55,9 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
       _realCounts = realCounts;
       _syllabusByKp = syllabusByKp;
       _loading = false;
+      _forestRevision++;
     });
+    ref.read(outlineRevisionProvider.notifier).bump();
   }
 
   List<ChapterInfo> _chaptersOf(int moduleId) =>
@@ -58,8 +72,10 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
   int _moduleRealCount(int moduleId) =>
       _chaptersOf(moduleId).fold<int>(0, (s, c) => s + _chapterRealCount(c.id));
 
-  double _moduleWeight(int moduleId) => _chaptersOf(moduleId)
-      .fold<double>(0, (s, c) => s + _kpsOf(c.id).fold<double>(0, (t, k) => t + k.weight));
+  double _moduleWeight(int moduleId) => _chaptersOf(moduleId).fold<double>(
+    0,
+    (s, c) => s + _kpsOf(c.id).fold<double>(0, (t, k) => t + k.weight),
+  );
 
   void _toggleExpandAll() {
     setState(() {
@@ -71,7 +87,12 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
   Future<OpenAICompatibleClient> _loadLlm() async {
     final repo = ref.read(repoProvider);
     final c = await repo.getApiConfig();
-    return OpenAICompatibleClient(endpoint: c.endpoint, apiKey: c.apiKey, model: c.model);
+    return OpenAICompatibleClient(
+      endpoint: c.endpoint,
+      apiKey: c.apiKey,
+      model: c.model,
+      requestTimeout: const Duration(minutes: 3),
+    );
   }
 
   void _toast(String msg) {
@@ -80,94 +101,137 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
   }
 
   Future<void> _importSyllabus() async {
+    if (_importingSyllabus) return;
+    setState(() => _importingSyllabus = true);
     final repo = ref.read(repoProvider);
     final examId = ref.read(currentExamProvider);
-    final modules = await repo.getModules(examId);
-    if (!mounted) return;
-    if (modules.isNotEmpty) {
-      _toast('当前配置已有知识点树，请直接在树内增删改');
-      return;
-    }
-    final ctrl = TextEditingController();
-    final text = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('导入大纲'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 8,
-          decoration: const InputDecoration(
-              labelText: '大纲文本',
-              hintText: '粘贴大纲，LLM 生成知识点树',
-              border: OutlineInputBorder()),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('导入')),
-        ],
-      ),
-    );
-    if (text == null || text.trim().isEmpty) return;
     try {
-      final llm = await _loadLlm();
-      await KnowledgeTreeBuilder(llm: llm, repo: repo)
-          .build(examId: examId, syllabusText: text.trim());
-      await _load();
-      _toast('知识点树生成完成');
-    } catch (e) {
-      _toast('失败：$e');
+      final modules = await repo.getModules(examId);
+      if (!mounted) return;
+      if (modules.isNotEmpty) {
+        _toast('当前配置已有知识点树，请直接在树内增删改');
+        return;
+      }
+      final imported = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => SyllabusImportDialog(
+          onImport: (text, progress, batchProgress) async {
+            final llm = await _loadLlm();
+            await KnowledgeTreeBuilder(llm: llm, repo: repo).build(
+              examId: examId,
+              syllabusText: text,
+              onProgress: progress,
+              onBatchProgress: batchProgress,
+            );
+          },
+        ),
+      );
+      if (imported != true || !mounted) return;
+      try {
+        await _load();
+        _toast('知识点树生成完成');
+      } catch (_) {
+        _toast('知识点树已保存，页面刷新失败，请重新打开知识体系');
+      }
+    } catch (error) {
+      _toast('无法打开大纲导入：$error');
+    } finally {
+      if (mounted) setState(() => _importingSyllabus = false);
     }
   }
 
   Future<void> _importMaterials() async {
-    final ctrl = TextEditingController();
-    final text = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('导入参考资料'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 8,
-          decoration: const InputDecoration(
-              labelText: '参考资料',
-              hintText: '粘贴教材/讲义等，用于出题检索',
-              border: OutlineInputBorder()),
+    final repo = ref.read(repoProvider);
+    final examId = ref.read(currentExamProvider);
+    try {
+      final exam = await repo.getExamConfig(examId);
+      final legacyCount = await repo.getUnassignedMaterialCount();
+      final materials = await repo.getMaterials(examId);
+      if (!mounted) return;
+      final result = await showDialog<MaterialImportResult>(
+        context: context,
+        builder: (_) => WordMaterialDialog(
+          examName: exam.name,
+          legacyCount: legacyCount,
+          materials: materials,
         ),
+      );
+      if (!mounted || result == null) return;
+      if (result.claim) {
+        await repo.assignUnassignedMaterials(examId);
+        _toast('未归属资料已归入「${exam.name}」');
+      } else if (result.material != null) {
+        await repo.insertMaterial(
+          examId,
+          result.material!.fileName,
+          result.material!.text,
+        );
+        _toast('参考资料已导入「${exam.name}」');
+      }
+    } catch (_) {
+      _toast('参考资料操作失败，请重试');
+    }
+  }
+
+  Future<void> _useFrequency() async {
+    final source = ref.read(repoProvider);
+    if (source is! DriftGenerationRepository) return;
+    final examId = ref.read(currentExamProvider);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StudyDialog(
+        title: const Text('按真题频率更新权重'),
+        content: const Text('按已明确关联到具体考纲要求的真题频率，覆盖当前配置各条要求的权重；未细分到要求的旧题不计入。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('导入')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(
+            label: '更新要求权重',
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
         ],
       ),
     );
-    if (text == null || text.trim().isEmpty) return;
-    final repo = ref.read(repoProvider);
-    await repo.insertMaterial('参考资料', text.trim());
-    _toast('参考资料已导入');
+    if (confirmed != true || !mounted) return;
+    try {
+      await RequirementRepository(source.db, examId).useRealQuestionFrequency();
+      await _load();
+      _toast('考纲要求权重已更新');
+    } catch (error) {
+      _toast('$error');
+    }
   }
 
   Future<void> _editKp(KnowledgePointInfo kp) async {
     final nameCtrl = TextEditingController(text: kp.name);
-    final weightCtrl = TextEditingController(text: kp.weight.toStringAsFixed(2));
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StudyDialog(
         title: const Text('编辑知识点'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: '名称')),
-          TextField(controller: weightCtrl,
-              decoration: const InputDecoration(labelText: '权重'),
-              keyboardType: TextInputType.number),
-        ]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            StudyField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: '名称'),
+            ),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('保存')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '保存'),
         ],
       ),
     );
     if (ok != true) return;
     final repo = ref.read(repoProvider);
     await repo.renameKnowledgePoint(kp.id, nameCtrl.text);
-    await repo.updateKnowledgePointWeight(kp.id, double.tryParse(weightCtrl.text) ?? kp.weight);
     await _load();
   }
 
@@ -175,12 +239,18 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
     final nameCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StudyDialog(
         title: const Text('新增知识点'),
-        content: TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: '名称')),
+        content: StudyField(
+          controller: nameCtrl,
+          decoration: const InputDecoration(labelText: '名称'),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('添加')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '添加'),
         ],
       ),
     );
@@ -202,12 +272,18 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
     final nameCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StudyDialog(
         title: const Text('新增章节'),
-        content: TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: '名称')),
+        content: StudyField(
+          controller: nameCtrl,
+          decoration: const InputDecoration(labelText: '名称'),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('添加')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '添加'),
         ],
       ),
     );
@@ -221,12 +297,15 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
     final nameCtrl = TextEditingController(text: c.name);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StudyDialog(
         title: const Text('重命名章节'),
-        content: TextField(controller: nameCtrl, autofocus: true),
+        content: StudyField(controller: nameCtrl, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('保存')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '保存'),
         ],
       ),
     );
@@ -237,8 +316,10 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
   }
 
   Future<void> _deleteChapter(ChapterInfo c) async {
-    final ok = await _confirm('删除章节',
-        '确定删除「${c.name}」及其下所有知识点吗？\n相关题目会解除知识点关联。');
+    final ok = await _confirm(
+      '删除章节',
+      '确定删除「${c.name}」及其下所有知识点吗？\n相关题目会解除知识点关联。',
+    );
     if (ok != true) return;
     final repo = ref.read(repoProvider);
     await repo.deleteChapter(c.id);
@@ -246,57 +327,92 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
   }
 
   Future<bool?> _confirm(String title, String content) => showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(title),
-          content: Text(content),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确定')),
-          ],
+    context: context,
+    builder: (ctx) => StudyDialog(
+      title: Text(title),
+      content: Text(content),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('取消'),
         ),
-      );
+        StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '确定'),
+      ],
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('知识体系'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.post_add),
-            tooltip: '导入大纲',
-            onPressed: _importSyllabus,
+  Widget build(BuildContext context) => StudyPage(
+    title: '知识体系',
+    children: [
+      StudyHeader(
+        eyebrow: '准备 · ${_modules.length} 个模块 · ${_kps.length} 个知识点',
+        title: '科目与大纲森林',
+        description: '每个科目是一棵树，可自由增加层级、提升、降低或移动节点。每条考纲要求独立设置抽取权重。',
+      ),
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          StudyButton(
+            label: '导入大纲文本',
+            onPressed: _importingSyllabus ? null : _importSyllabus,
           ),
-          IconButton(
-            icon: const Icon(Icons.library_add),
-            tooltip: '导入参考资料',
+          OutlinedButton.icon(
+            icon: const Icon(Icons.library_add_outlined),
+            label: const Text('参考资料'),
             onPressed: _importMaterials,
           ),
-          IconButton(
+          if (ref.read(repoProvider) is DriftGenerationRepository)
+            TextButton.icon(
+              onPressed: _useFrequency,
+              icon: const Icon(Icons.balance),
+              label: const Text('按真题频率更新权重'),
+            ),
+          TextButton.icon(
             icon: Icon(_expandAll ? Icons.unfold_less : Icons.unfold_more),
-            tooltip: _expandAll ? '收起全部' : '展开全部',
+            label: Text(_expandAll ? '收起全部' : '展开全部'),
             onPressed: _toggleExpandAll,
           ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(children: [
-              for (final m in _modules) _buildModule(m),
-            ]),
-    );
-  }
-
+      const SizedBox(height: 24),
+      if (_loading)
+        const StudyStateView(title: '正在读取知识体系', loading: true)
+      else if (ref.read(repoProvider) case DriftGenerationRepository repo)
+        OutlineForestView(
+          searchable: true,
+          repository: OutlineRepository(repo.db, ref.read(currentExamProvider)),
+          revision: _forestRevision,
+          expandAll: _expandAll,
+          questionCounts: _realCounts,
+          syllabus: _syllabusByKp,
+          onChanged: _load,
+        )
+      else if (_modules.isEmpty)
+        const StudyStateView(
+          title: '从一份大纲开始',
+          description: '粘贴大纲文本，由模型整理知识点树，再逐项核对和调整。',
+          icon: Icons.account_tree_outlined,
+        )
+      else
+        for (final m in _modules) _buildModule(m),
+    ],
+  );
   Widget _buildModule(ModuleInfo m) {
     final chapters = _chaptersOf(m.id);
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.only(bottom: 12),
       child: ExpansionTile(
         key: ValueKey('m${_expandToken}_${m.id}'),
         initiallyExpanded: _expandAll,
-        title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text('真题 ${_moduleRealCount(m.id)} 道 · 权重和 ${_moduleWeight(m.id).toStringAsFixed(2)}'),
+        title: Text(
+          m.name,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          '真题 ${_moduleRealCount(m.id)} 道 · 权重和 ${_moduleWeight(m.id).toStringAsFixed(2)}',
+        ),
         children: [
           for (final c in chapters) _buildChapter(c),
           ListTile(
@@ -310,56 +426,74 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
     );
   }
 
-  Widget _buildChapter(ChapterInfo c) {
-    final kps = _kpsOf(c.id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: Row(children: [
-            Expanded(
-              child: Text('${c.name} · 真题 ${_chapterRealCount(c.id)} 道',
-                  style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w600)),
-            ),
-            IconButton(icon: const Icon(Icons.add, size: 18), onPressed: () => _addKp(c.id)),
-            IconButton(icon: const Icon(Icons.edit, size: 18), onPressed: () => _renameChapter(c)),
-            IconButton(icon: const Icon(Icons.delete, size: 18), onPressed: () => _deleteChapter(c)),
-          ]),
-        ),
-        if (kps.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(left: 16, bottom: 8),
-            child: Text('（暂无知识点）', style: TextStyle(color: Colors.grey, fontSize: 12)),
-          ),
-        for (final kp in kps) _buildKp(kp),
-      ],
-    );
-  }
-
-  Widget _buildKp(KnowledgePointInfo kp) {
-    final syllabus = _syllabusByKp[kp.id] ?? const <SyllabusItemInfo>[];
-    return Column(
+  Widget _buildChapter(ChapterInfo c) => Padding(
+    padding: const EdgeInsets.only(left: 12),
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ListTile(
-          dense: true,
-          title: Text(kp.name),
-          subtitle: Text(
-              '权重 ${kp.weight.toStringAsFixed(2)} · 真题 ${_realCounts[kp.id] ?? 0} 道'
-              '${syllabus.isNotEmpty ? ' · 考纲 ${syllabus.length} 条' : ''}'),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(icon: const Icon(Icons.edit, size: 18), onPressed: () => _editKp(kp)),
-            IconButton(icon: const Icon(Icons.delete, size: 18), onPressed: () => _deleteKp(kp)),
-          ]),
-        ),
-        for (final s in syllabus)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(32, 0, 16, 4),
-            child: Text('[${s.requirement}] ${s.content}',
-                style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          title: Text(c.name),
+          subtitle: Text('真题 ${_chapterRealCount(c.id)} 道'),
+          trailing: PopupMenuButton<String>(
+            tooltip: '管理章节',
+            onSelected: (value) {
+              switch (value) {
+                case 'add':
+                  _addKp(c.id);
+                case 'rename':
+                  _renameChapter(c);
+                case 'delete':
+                  _deleteChapter(c);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'add', child: Text('添加知识点')),
+              PopupMenuItem(value: 'rename', child: Text('重命名章节')),
+              PopupMenuItem(value: 'delete', child: Text('删除章节')),
+            ],
           ),
+        ),
+        if (_kpsOf(c.id).isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('暂无知识点，请在章节菜单中添加。'),
+          ),
+        for (final kp in _kpsOf(c.id)) _buildKp(kp),
       ],
+    ),
+  );
+
+  Widget _buildKp(KnowledgePointInfo kp) {
+    final syllabus = _syllabusByKp[kp.id] ?? const <SyllabusItemInfo>[];
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            title: Text(kp.name),
+            subtitle: Text('真题 ${_realCounts[kp.id] ?? 0} 道'),
+            trailing: PopupMenuButton<String>(
+              tooltip: '管理知识点',
+              onSelected: (v) => v == 'edit' ? _editKp(kp) : _deleteKp(kp),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'edit', child: Text('修改名称')),
+                PopupMenuItem(value: 'delete', child: Text('删除知识点')),
+              ],
+            ),
+          ),
+          for (final s in syllabus)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Text(
+                '[${s.requirement}] ${s.content}',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

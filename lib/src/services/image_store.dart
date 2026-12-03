@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:math';
+
 import 'package:path_provider/path_provider.dart';
 
 /// 题目图片存储：复制进 App 数据目录的 images/ 下，DB 只存相对文件名。
@@ -16,10 +19,24 @@ class ImageStore {
   static String get _sep => Platform.pathSeparator;
 
   /// 复制 src 到图片目录，返回相对文件名。
+  static Future<void> remove(String name) async {
+    final file = File(resolve(name));
+    if (await file.exists()) await file.delete();
+  }
+
   static Future<String> save(String src) async {
+    if (_dir == null) await init();
     final base = src.split(RegExp(r'[/\\]')).last;
     final name = '${DateTime.now().microsecondsSinceEpoch}_$base';
     await File(src).copy('${_dir!.path}$_sep$name');
+    return name;
+  }
+
+  static Future<String> saveBytes(Uint8List bytes) async {
+    if (_dir == null) await init();
+    final name =
+        '${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 30)}.png';
+    await File('${_dir!.path}$_sep$name').writeAsBytes(bytes, flush: true);
     return name;
   }
 

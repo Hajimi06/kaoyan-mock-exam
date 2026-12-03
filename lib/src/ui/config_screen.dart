@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/models.dart';
 import 'providers.dart';
+import '../design_system/design_system.dart';
 
 class ConfigScreen extends ConsumerStatefulWidget {
   const ConfigScreen({super.key});
@@ -36,12 +38,15 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
     }
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StudyDialog(
         title: const Text('删除配置'),
         content: Text('确定删除「${e.name}」吗？\n其下的知识点、真题、试卷、答题记录会一并删除。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('删除')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '删除'),
         ],
       ),
     );
@@ -69,15 +74,19 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
     final nameCtrl = TextEditingController(text: '${e.name} 副本');
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StudyDialog(
         title: const Text('复制配置'),
-        content: TextField(
-            controller: nameCtrl,
-            decoration: const InputDecoration(labelText: '新配置名'),
-            autofocus: true),
+        content: StudyField(
+          controller: nameCtrl,
+          decoration: const InputDecoration(labelText: '新配置名'),
+          autofocus: true,
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('复制')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '复制'),
         ],
       ),
     );
@@ -96,12 +105,15 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
     final nameCtrl = TextEditingController(text: e.name);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StudyDialog(
         title: const Text('重命名配置'),
-        content: TextField(controller: nameCtrl, autofocus: true),
+        content: StudyField(controller: nameCtrl, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('保存')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '保存'),
         ],
       ),
     );
@@ -119,15 +131,19 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
     final nameCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StudyDialog(
         title: const Text('新建配置'),
-        content: TextField(
-            controller: nameCtrl,
-            decoration: const InputDecoration(labelText: '配置名称'),
-            autofocus: true),
+        content: StudyField(
+          controller: nameCtrl,
+          decoration: const InputDecoration(labelText: '配置名称'),
+          autofocus: true,
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('创建')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          StudyButton(onPressed: () => Navigator.pop(ctx, true), label: '创建'),
         ],
       ),
     );
@@ -145,40 +161,54 @@ class _ConfigScreenState extends ConsumerState<ConfigScreen> {
   @override
   Widget build(BuildContext context) {
     final current = ref.watch(currentExamProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('配置管理')),
-      floatingActionButton:
-          FloatingActionButton(onPressed: _create, child: const Icon(Icons.add)),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _exams.isEmpty
-              ? const Center(child: Text('暂无配置，点右下角新建'))
-              : ListView.builder(
-                  itemCount: _exams.length,
-                  itemBuilder: (_, i) {
-                    final e = _exams[i];
-                    final selected = e.id == current;
-                    return ListTile(
-                      title: Text(e.name),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (selected) const Icon(Icons.check_circle, color: Colors.green),
-                        IconButton(
-                            icon: const Icon(Icons.copy, size: 18),
-                            onPressed: () => _copy(e)),
-                        IconButton(
-                            icon: const Icon(Icons.edit, size: 18),
-                            onPressed: () => _rename(e)),
-                        IconButton(
-                            icon: const Icon(Icons.delete, size: 18),
-                            onPressed: () => _delete(e)),
-                      ]),
-                      onTap: () {
-                        ref.read(currentExamProvider.notifier).setExam(e.id);
-                        Navigator.pop(context);
-                      },
-                    );
-                  },
-                ),
+    return StudyPage(
+      title: '备考配置',
+      bottomAction: StudyButton(label: '新建备考配置', onPressed: _create),
+      children: [
+        const StudyHeader(
+          eyebrow: '我的资料空间',
+          title: '管理备考配置',
+          description: '每份配置保存独立的知识体系、真题与组卷策略。模型服务在全局设置中管理。',
+        ),
+        if (_loading)
+          const StudyStateView(title: '正在读取配置', loading: true)
+        else if (_exams.isEmpty)
+          const StudyStateView(
+            title: '还没有备考配置',
+            description: '点击下方按钮，创建第一份资料空间。',
+          )
+        else
+          for (final e in _exams)
+            StudyActionCard(
+              icon: e.id == current
+                  ? Icons.folder_special_outlined
+                  : Icons.folder_outlined,
+              title: e.name,
+              description: e.id == current ? '当前使用 · 点击返回工作台' : '点击使用这份配置',
+              trailing: PopupMenuButton<String>(
+                tooltip: '管理 ${e.name}',
+                onSelected: (action) {
+                  switch (action) {
+                    case 'copy':
+                      _copy(e);
+                    case 'rename':
+                      _rename(e);
+                    case 'delete':
+                      _delete(e);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'copy', child: Text('复制配置')),
+                  PopupMenuItem(value: 'rename', child: Text('重命名')),
+                  PopupMenuItem(value: 'delete', child: Text('删除配置')),
+                ],
+              ),
+              onTap: () {
+                ref.read(currentExamProvider.notifier).setExam(e.id);
+                Navigator.pop(context);
+              },
+            ),
+      ],
     );
   }
 }

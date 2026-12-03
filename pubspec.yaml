@@ -40,6 +40,10 @@ dependencies:
   http: ^1.6.0
   path_provider: ^2.1.6
   image_picker: ^1.2.4
+  file_selector: ^1.1.0
+  archive: ^4.7.1
+  xml: ^7.1.0
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
@@ -64,6 +68,26 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/scenery/city-day.webp
+    - assets/scenery/city-day-still.png
+    - assets/scenery/city-night.webp
+    - assets/scenery/city-night-still.png
+    - assets/fonts/Silkscreen-OFL.txt
+    - assets/fonts/Inter-OFL.txt
+    - assets/fonts/NotoSansSC-OFL.txt
+
+  fonts:
+    - family: Silkscreen
+      fonts:
+        - asset: assets/fonts/Silkscreen-Regular.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: Noto Sans SC
+      fonts:
+        - asset: assets/fonts/NotoSansSC.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

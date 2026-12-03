@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/models.dart';
-import '../services/image_store.dart';
+import '../design_system/design_system.dart';
 import 'practice_screen.dart';
 import 'providers.dart';
 
@@ -15,8 +15,9 @@ class GeneratedScreen extends ConsumerStatefulWidget {
 class _GeneratedScreenState extends ConsumerState<GeneratedScreen> {
   List<PaperData> _papers = [];
   List<QuestionData> _questions = [];
+  Map<int, int> _counts = {};
   bool _loading = true;
-
+  String? _error;
   @override
   void initState() {
     super.initState();
@@ -24,100 +25,116 @@ class _GeneratedScreenState extends ConsumerState<GeneratedScreen> {
   }
 
   Future<void> _load() async {
-    final repo = ref.read(repoProvider);
-    final examId = ref.read(currentExamProvider);
-    final papers = await repo.getPapers(examId);
-    final qs = await repo.getAllQuestions(examId);
-    if (!mounted) return;
-    setState(() {
-      _papers = papers;
-      _questions = qs.where((q) => q.source == 'generated').toList();
-      _loading = false;
-    });
-  }
-
-  void _view(QuestionData q) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('生成题详情'),
-        content: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(q.stem),
-            for (final img in q.images) ...[
-              const SizedBox(height: 8),
-              Image.file(File(ImageStore.resolve(img)), width: double.infinity, fit: BoxFit.contain),
-            ],
-            const SizedBox(height: 8),
-            for (var i = 0; i < q.options.length; i++)
-              Text('${'ABCD'[i]}. ${q.options[i]}'),
-            const SizedBox(height: 8),
-            Text('答案：${'ABCD'[q.answerIndex]}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            if (q.explanation.isNotEmpty) Text('解析：${q.explanation}'),
-            const Divider(),
-            Text('难度：${q.difficulty}'),
-            Text('知识点 ID：${q.knowledgePointId ?? '未匹配'}'),
-            Text('含图：${q.hasFigure ? '是' : '否'}'),
-          ]),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭'))],
-      ),
-    );
+    try {
+      final repo = ref.read(repoProvider);
+      final examId = ref.read(currentExamProvider);
+      final papers = await repo.getPapers(examId);
+      final questions = await repo.getAllQuestions(examId);
+      final counts = <int, int>{};
+      for (final p in papers) {
+        counts[p.id!] = (await repo.getPaperQuestions(p.id!)).length;
+      }
+      if (!mounted) return;
+      setState(() {
+        _papers = papers;
+        _questions = questions.where((q) => q.source == 'generated').toList();
+        _counts = counts;
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = '试卷读取失败，请重试。';
+        });
+      }
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('生成'),
-          bottom: const TabBar(tabs: [
-            Tab(text: '试卷'),
-            Tab(text: '生成题'),
-          ]),
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : TabBarView(children: [_buildPapers(), _buildQuestions()]),
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 2,
+    child: StudyScaffold(
+      title: '我的试卷',
+      tabs: const TabBar(
+        tabs: [
+          Tab(text: '模拟试卷'),
+          Tab(text: '生成题库'),
+        ],
       ),
-    );
-  }
-
-  Widget _buildPapers() {
-    if (_papers.isEmpty) {
-      return const Center(child: Text('还没有生成过试卷'));
-    }
-    return ListView.builder(
-      itemCount: _papers.length,
-      itemBuilder: (_, i) {
-        final p = _papers[i];
-        return ListTile(
-          title: Text(p.title),
-          subtitle: Text(p.createdAt == null ? '' : p.createdAt!.toLocal().toString()),
-          trailing: const Icon(Icons.play_arrow),
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => PracticeScreen(paperId: p.id!, title: p.title),
-          )),
-        );
-      },
-    );
-  }
-
-  Widget _buildQuestions() {
-    if (_questions.isEmpty) {
-      return const Center(child: Text('还没有生成题'));
-    }
-    return ListView.builder(
-      itemCount: _questions.length,
-      itemBuilder: (_, i) {
-        final q = _questions[i];
-        return ListTile(
-          title: Text(q.stem, maxLines: 2, overflow: TextOverflow.ellipsis),
-          subtitle: Text('难度：${q.difficulty}'),
-          onTap: () => _view(q),
-        );
-      },
-    );
-  }
+      body: _loading
+          ? const StudyStateView(title: '正在读取试卷', loading: true)
+          : _error != null
+          ? StudyStateView(
+              title: _error!,
+              action: StudyButton(label: '重新读取', onPressed: _load),
+            )
+          : TabBarView(
+              children: [
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    StudyHeader(
+                      eyebrow: '练习 · ${_papers.length} 份试卷',
+                      title: '模拟试卷',
+                      description: '打开模拟试卷，逐题作答并查看解析。题量以实际生成结果为准。',
+                    ),
+                    if (_papers.isEmpty)
+                      const StudyStateView(
+                        title: '还没有模拟试卷',
+                        description: '回到工作台，选择范围并生成第一份试卷。',
+                        icon: Icons.description_outlined,
+                      ),
+                    for (final p in _papers)
+                      StudyActionCard(
+                        icon: Icons.description_outlined,
+                        title: p.title,
+                        description:
+                            '${_counts[p.id] ?? 0} 题 · ${p.createdAt == null ? '创建时间未记录' : p.createdAt!.toLocal().toString().substring(0, 16)}${p.status == 'generating' ? ' · 生成未完成' : ''}',
+                        onTap:
+                            (_counts[p.id] ?? 0) == 0 ||
+                                p.status == 'generating'
+                            ? null
+                            : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => PracticeScreen(
+                                    paperId: p.id!,
+                                    title: p.title,
+                                  ),
+                                ),
+                              ),
+                      ),
+                  ],
+                ),
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    StudyHeader(
+                      eyebrow: '积累 · ${_questions.length} 道题',
+                      title: '生成题库',
+                      description: 'AI 生成内容请结合大纲与参考资料核对。',
+                    ),
+                    if (_questions.isEmpty)
+                      const StudyStateView(
+                        title: '还没有生成题',
+                        description: '生成的模拟题将保存在这里。',
+                      ),
+                    for (final q in _questions)
+                      QuestionCard(
+                        question: q,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => QuestionDetailScreen(question: q),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+    ),
+  );
 }

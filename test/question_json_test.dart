@@ -3,6 +3,19 @@ import 'package:mock_exam/src/models/models.dart';
 import 'package:mock_exam/src/services/question_json.dart';
 
 void main() {
+  test('subject resolves module and missing subject keeps fallback', () {
+    final text =
+        '{"questions":[{"subject":" 数据结构 ","type":"单选","stem":"题","options":["甲","乙"],"answer":0}]}';
+    expect(
+      parseQuestionsJson(text, -1, subjects: {'数据结构': 7}).single.moduleId,
+      7,
+    );
+    expect(
+      () => parseQuestionsJson(text, -1, subjects: {}),
+      throwsFormatException,
+    );
+  });
+
   test('解析单选/多选/填空/解答', () {
     const json = '''
     {"questions":[
@@ -30,23 +43,26 @@ void main() {
 
   test('解析 images 字段', () {
     final qs = parseQuestionsJson(
-        '{"questions":[{"type":"单选","stem":"s","options":["A","B"],"answer":0,"images":["C:/a.png","C:/b.png"]}]}',
-        1);
+      '{"questions":[{"type":"单选","stem":"s","options":["A","B"],"answer":0,"images":["C:/a.png","C:/b.png"]}]}',
+      1,
+    );
     expect(qs.single.images, ['C:/a.png', 'C:/b.png']);
   });
 
   test('非法题型抛异常', () {
     expect(
-        () => parseQuestionsJson(
-            '{"questions":[{"type":"判断","stem":"s"}]}', 1),
-        throwsA(isA<FormatException>()));
+      () => parseQuestionsJson('{"questions":[{"type":"判断","stem":"s"}]}', 1),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('单选 answer 越界抛异常', () {
     expect(
-        () => parseQuestionsJson(
-            '{"questions":[{"type":"单选","stem":"s","options":["A","B"],"answer":5}]}',
-            1),
-        throwsA(isA<FormatException>()));
+      () => parseQuestionsJson(
+        '{"questions":[{"type":"单选","stem":"s","options":["A","B"],"answer":5}]}',
+        1,
+      ),
+      throwsA(isA<FormatException>()),
+    );
   });
 }
