@@ -290,15 +290,20 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(find.textContaining('有效的非负权重'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('已掌握').last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '掌握层次遍历');
-    await tester.enterText(find.byType(TextField).at(2), '-1');
+    await tester.enterText(find.byType(TextField).at(1), '-1');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(saved, isNull);
-    await tester.enterText(find.byType(TextField).at(2), '2.5');
+    await tester.enterText(find.byType(TextField).at(1), '2.5');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(saved!.content, '掌握层次遍历');
+    expect(saved!.requirement, '已掌握');
     expect(saved!.weight, 2.5);
   });
 }

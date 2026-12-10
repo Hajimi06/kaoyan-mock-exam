@@ -42,7 +42,12 @@ abstract class GenerationRepository {
 
   Future<int> insertPaper(PaperData p);
   Future<void> updatePaperStatus(int paperId, String status);
-  Future<void> insertPaperQuestion(int paperId, int questionId, int orderIndex);
+  Future<void> insertPaperQuestion(
+    int paperId,
+    int questionId,
+    int orderIndex, {
+    int? points,
+  });
   Future<List<QuestionData>> getPaperQuestions(int paperId);
   Future<List<PaperData>> getPapers(int examId);
   Future<List<String>> getGeneratedStems(int examId);
@@ -94,6 +99,10 @@ class DriftGenerationRepository
                     q.syllabusItemId.equals(requirementId) &
                     q.source.equals('real'),
               )
+              ..orderBy([
+                (q) =>
+                    OrderingTerm.asc(const CustomExpression<int>('random()')),
+              ])
               ..limit(limit))
             .get();
     return rows.map(_toQuestion).toList();
@@ -297,6 +306,10 @@ class DriftGenerationRepository
                     t.knowledgePointId.equals(knowledgePointId) &
                     t.source.equals('real'),
               )
+              ..orderBy([
+                (q) =>
+                    OrderingTerm.asc(const CustomExpression<int>('random()')),
+              ])
               ..limit(limit))
             .get();
     return rows.map(_toQuestion).toList();
@@ -455,6 +468,17 @@ class DriftGenerationRepository
             hasFigure: Value(q.hasFigure || q.images.isNotEmpty),
           ),
         );
+    if (q.examSource case final source?) {
+      await db.customInsert(
+        'INSERT INTO question_exam_sources(question_id,exam_code,year,question_number) VALUES(?,?,?,?)',
+        variables: [
+          Variable(questionId),
+          Variable<String>(source.examCode),
+          Variable<int>(source.year),
+          Variable<int>(source.questionNumber),
+        ],
+      );
+    }
     for (final name in q.knowledgePoints) {
       final rows = await db
           .customSelect(
@@ -546,8 +570,9 @@ class DriftGenerationRepository
   Future<void> insertPaperQuestion(
     int paperId,
     int questionId,
-    int orderIndex,
-  ) async {
+    int orderIndex, {
+    int? points,
+  }) async {
     await db
         .into(db.paperQuestions)
         .insert(
@@ -555,6 +580,7 @@ class DriftGenerationRepository
             paperId: paperId,
             questionId: questionId,
             orderIndex: orderIndex,
+            points: Value(points),
           ),
         );
   }
@@ -571,7 +597,54 @@ class DriftGenerationRepository
               ..where(db.paperQuestions.paperId.equals(paperId))
               ..orderBy([OrderingTerm.asc(db.paperQuestions.orderIndex)]))
             .get();
-    return rows.map((r) => _toQuestion(r.readTable(db.questions))).toList();
+    return rows
+        .map(
+          (r) => _toQuestion(
+            r.readTable(db.questions),
+            paperPoints: r.readTable(db.paperQuestions).points,
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> deletePaper(int examId, int paperId) => db.transaction(() async {
+    final paper =
+        await (db.select(db.papers)..where(
+              (row) => row.id.equals(paperId) & row.examId.equals(examId),
+            ))
+            .getSingleOrNull();
+    if (paper == null) throw StateError('试卷不属于当前配置或已被删除');
+    if (paper.status == 'generating') throw StateError('生成中的试卷无法删除');
+    await (db.update(db.attempts)..where((row) => row.paperId.equals(paperId)))
+        .write(const AttemptsCompanion(paperId: Value(null)));
+    await (db.delete(
+      db.paperQuestions,
+    )..where((row) => row.paperId.equals(paperId))).go();
+    await (db.delete(db.papers)..where((row) => row.id.equals(paperId))).go();
+  });
+
+  Future<void> updateAnswerPoints(
+    int paperId,
+    Map<int, int> pointsByQuestion,
+  ) async {
+    await db.transaction(() async {
+      final editable = {
+        for (final question in await getPaperQuestions(paperId))
+          if (question.type == kQuestionTypeAnswer) question.id!,
+      };
+      for (final entry in pointsByQuestion.entries) {
+        if (!editable.contains(entry.key) ||
+            !validQuestionPoints(entry.value)) {
+          throw ArgumentError('解答题分值无效');
+        }
+        await (db.update(db.paperQuestions)..where(
+              (row) =>
+                  row.paperId.equals(paperId) &
+                  row.questionId.equals(entry.key),
+            ))
+            .write(PaperQuestionsCompanion(points: Value(entry.value)));
+      }
+    });
   }
 
   @override
@@ -869,7 +942,15 @@ class DriftGenerationRepository
 
   @override
   Future<void> deleteQuestion(int questionId) async {
-    await (db.delete(db.questions)..where((t) => t.id.equals(questionId))).go();
+    await db.transaction(() async {
+      await db.customUpdate(
+        'DELETE FROM question_exam_sources WHERE question_id=?',
+        variables: [Variable(questionId)],
+      );
+      await (db.delete(
+        db.questions,
+      )..where((t) => t.id.equals(questionId))).go();
+    });
   }
 
   @override
@@ -1120,6 +1201,11 @@ class DriftGenerationRepository
               hasFigure: Value(q.hasFigure || q.images.isNotEmpty),
             ),
           );
+      await db.customInsert(
+        'INSERT INTO question_exam_sources(question_id,exam_code,year,question_number) '
+        'SELECT ?,exam_code,year,question_number FROM question_exam_sources WHERE question_id=?',
+        variables: [Variable(copiedQuestionId), Variable(q.id!)],
+      );
       for (final name in q.knowledgePoints) {
         final point = await db
             .customSelect(
@@ -1162,6 +1248,15 @@ class DriftGenerationRepository
   @override
   Future<void> deleteExam(int examId) async {
     await db.transaction(() async {
+      await db.customUpdate(
+        'DELETE FROM question_exam_sources WHERE question_id IN '
+        '(SELECT q.id FROM questions q JOIN modules m ON m.id=q.module_id WHERE m.exam_id=?)',
+        variables: [Variable(examId)],
+      );
+      await db.customUpdate(
+        'DELETE FROM paper_archives WHERE exam_id=?',
+        variables: [Variable(examId)],
+      );
       await db.customUpdate(
         'DELETE FROM outline_entries WHERE exam_id=?',
         variables: [Variable(examId)],
@@ -1300,7 +1395,8 @@ class DriftGenerationRepository
     }
   }
 
-  QuestionData _toQuestion(dynamic q) => QuestionData(
+  QuestionData _toQuestion(dynamic q, {int? paperPoints}) => QuestionData(
+    paperPoints: paperPoints,
     id: q.id,
     moduleId: q.moduleId,
     chapterId: q.chapterId,

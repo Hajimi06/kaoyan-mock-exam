@@ -33,6 +33,18 @@ void main() {
     expect(result.questions.single.moduleId, 7);
     expect(result.images.keys, contains('images/a.png'));
   });
+  test('loads a ZIP across the background isolate boundary', () async {
+    final result = await parseQuestionPackageInBackground(
+      bundle(),
+      zipped: true,
+      moduleId: -7,
+    );
+    final question = result.questions.single;
+    expect(result.issues, isEmpty);
+    expect(result.originalNumbers[question], 1);
+    expect(question.moduleId, -7);
+    expect(result.images['images/a.png'], [1, 2, 3]);
+  });
   test('reports missing image with question number', () {
     final result = parseQuestionPackage(
       bundle(image: false),

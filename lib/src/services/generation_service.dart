@@ -11,10 +11,13 @@ import 'llm_client.dart';
 import 'material_search.dart';
 import 'paper_planner.dart';
 import 'prompt_builder.dart';
+import 'app_log.dart';
+import 'generation_control.dart';
 import 'question_reviewer.dart';
 import 'question_reviser.dart';
 import 'question_validator.dart';
 import 'question_type_schema.dart';
+import 'question_difficulty.dart';
 import 'figure_plan.dart';
 import 'figure_service.dart';
 import 'image_store.dart';
@@ -59,10 +62,17 @@ class GenerationService {
     Set<int>? selectedKnowledgePointIds,
     Set<int>? selectedRequirementIds,
     int totalQuestions = 40,
+    Map<String, int>? subjectDistribution,
     Map<String, int>? questionTypeCounts,
+    Map<String, int> questionTypePoints = defaultQuestionPoints,
+    List<int>? answerQuestionPoints,
+    Map<QuestionDifficulty, int> difficultyRatio = defaultDifficultyRatio,
     FigureOptions figureOptions = const FigureOptions(),
+    GenerationControl? control,
+    void Function(GenerationProgress)? onProgress,
   }) async {
     figureResults.clear();
+    if (control?.isCancelled == true) return [];
     if (figureOptions.enabled &&
         (llm is! VisionLLMClient || !(llm as VisionLLMClient).supportsVision)) {
       throw ArgumentError('请在全局设置确认出题模型支持图片输入后再启用带图题');
@@ -73,15 +83,18 @@ class GenerationService {
     for (final m in modules) {
       kpsByModule[m.id] = await repo.getKnowledgePoints(m.id);
     }
-    final groups = await repo.getGroups(examId);
+    final distribution = subjectDistribution ?? exam.distribution;
+    final groups = subjectDistribution?.isNotEmpty == true
+        ? const <KpGroupInfo>[]
+        : await repo.getGroups(examId);
     final hasGroups = groups.isNotEmpty;
     final source = repo is RequirementSource ? repo as RequirementSource : null;
     final legacyTargets = source == null
         ? planTargets(
             modules: modules,
             kpsByModule: kpsByModule,
-            distribution: exam.distribution,
-            totalQuestions: (hasGroups || exam.distribution.isEmpty)
+            distribution: distribution,
+            totalQuestions: (hasGroups || distribution.isEmpty)
                 ? totalQuestions
                 : 0,
             selectedKpIds: selectedKnowledgePointIds,
@@ -93,21 +106,49 @@ class GenerationService {
         : await source.getRequirements(examId);
     List<GenerationTarget> drawTargets() => requirements == null
         ? legacyTargets
-        : planRequirementTargets(
+        : (planRequirementTargets(
             requirements: requirements,
-            distribution: exam.distribution,
+            distribution: distribution,
             totalQuestions: totalQuestions,
             groups: groups,
             selectedKpIds: selectedKnowledgePointIds,
             selectedRequirementIds: selectedRequirementIds,
             random: random,
-          );
+          )..sort((a, b) {
+            final left = a.syllabusItem as RequirementInfo;
+            final right = b.syllabusItem as RequirementInfo;
+            return (left.outlineOrder ?? left.id).compareTo(
+              right.outlineOrder ?? right.id,
+            );
+          }));
     final initialTargets = drawTargets();
     if (initialTargets.isEmpty) throw StateError('所选范围没有权重大于0的考纲要求，请添加要求或调整权重');
+    final points = {...defaultQuestionPoints, ...questionTypePoints};
+    if (points.entries.any(
+      (entry) =>
+          !kQuestionTypes.contains(entry.key) ||
+          !validQuestionPoints(entry.value),
+    )) {
+      throw ArgumentError('题型分值必须是 1–1000 的整数');
+    }
     final typePlan = planQuestionTypes(
       questionTypeCounts,
       initialTargets.fold<int>(0, (sum, target) => sum + target.count),
     );
+    final difficultyPlan = planQuestionDifficulties(
+      difficultyRatio,
+      typePlan.length,
+    );
+    final answerCount = typePlan
+        .where((type) => type == kQuestionTypeAnswer)
+        .length;
+    final answerPoints = answerQuestionPoints == null
+        ? List.filled(answerCount, points[kQuestionTypeAnswer]!)
+        : List<int>.of(answerQuestionPoints);
+    if (answerPoints.length != answerCount ||
+        !answerPoints.every(validQuestionPoints)) {
+      throw ArgumentError('须为每道解答题设置 1–1000 的整数分值');
+    }
     final materials = await repo.getAllMaterialTexts(examId);
     final usedStems = <String>{};
     if (dedup) {
@@ -117,99 +158,160 @@ class GenerationService {
     }
 
     final paperIds = <int>[];
-    for (var p = 0; p < parallelCount; p++) {
-      final targets = p == 0 ? initialTargets : drawTargets();
-      final figureSlots = figureOptions.plan(typePlan.length, random);
-      var actualFigures = 0;
-      final paperTitle = parallelCount > 1 ? '$title 第${p + 1}套' : title;
-      final paperId = await repo.insertPaper(
-        PaperData(examId: examId, title: paperTitle, status: 'generating'),
-      );
-      paperIds.add(paperId);
-
-      var order = 1;
-      var slot = 0;
-      for (final target in targets) {
-        final syllabus = target.syllabusItem == null
-            ? await repo.getSyllabus(target.knowledgePointId)
-            : [target.syllabusItem!];
-        final examples = target.syllabusItem != null && source != null
-            ? await source.getRequirementExamples(target.syllabusItem!.id)
-            : await repo.getRealQuestions(target.knowledgePointId, limit: 2);
-        final syllabusText = syllabus
-            .map((s) => '[${s.requirement}] ${s.content}')
-            .join('\n');
-        final examplesText = examples
-            .map((q) {
-              final parts = ['题干：${q.stem}'];
-              if (q.answerIndex >= 0 && q.answerIndex < q.options.length) {
-                parts.add('选项：${q.options.join('；')}');
-                parts.add('答案：${q.options[q.answerIndex]}');
-              }
-              if (q.explanation.isNotEmpty) {
-                parts.add('解析：${q.explanation}');
-              }
-              return parts.join('\n');
-            })
-            .join('\n\n');
-        final materialChunks = searchRelevantChunks(
-          materials,
-          target.knowledgePointName,
+    var generated = 0, processed = 0;
+    int? activePaper;
+    var savedInActivePaper = 0;
+    void report(int paper) => onProgress?.call((
+      generated: generated,
+      processed: processed,
+      total: typePlan.length * parallelCount,
+      paper: paper,
+      papers: parallelCount,
+    ));
+    try {
+      for (var p = 0; p < parallelCount; p++) {
+        await control?.checkpoint();
+        final targets = p == 0 ? initialTargets : drawTargets();
+        final figureSlots = figureOptions.plan(typePlan.length, random);
+        var actualFigures = 0;
+        final paperTitle = parallelCount > 1 ? '$title 第${p + 1}套' : title;
+        final paperId = await repo.insertPaper(
+          PaperData(examId: examId, title: paperTitle, status: 'generating'),
         );
-        final materialsText = materialChunks.join('\n\n');
-        final prompt = buildPrompt(
-          template: exam.promptTemplate,
-          subjectName: target.moduleName,
-          knowledgePointName: target.knowledgePointName,
-          knowledgePointPath: target.path.isEmpty
-              ? '${target.moduleName} → ${target.knowledgePointName}'
-              : target.path,
-          questionType: '{本题题型}',
-          structure: exam.distribution.entries
-              .map((e) => '${e.key}:${e.value}题')
-              .join('，'),
-          syllabus: syllabusText,
-          examples: examplesText,
-          materials: materialsText,
-        );
+        paperIds.add(paperId);
+        activePaper = paperId;
+        savedInActivePaper = 0;
+        report(p + 1);
 
-        for (var i = 0; i < target.count; i++) {
-          final requireFigure = figureSlots.contains(slot);
-          final type = typePlan[slot++];
-          final q = await _generateOne(
-            type: type,
-            requireFigure: requireFigure,
-            moduleId: target.moduleId,
-            knowledgePointId: target.knowledgePointId,
-            knowledgePointName: target.knowledgePointName,
-            syllabusText:
-                '大纲路径：${target.path}\n考点：${target.knowledgePointName}\n$syllabusText',
-            syllabusItemId: target.syllabusItem?.id,
-            chapterId: target.chapterId,
-            prompt:
-                '${prompt.replaceAll('{本题题型}', type)}\n${questionTypeSchema(type)}\n${requireFigure ? figurePrompt : '本题不配图，不输出figure字段，题干不得引用未提供的图。'}',
-            usedStems: usedStems,
+        var order = 1;
+        var slot = 0;
+        var answerIndex = 0;
+        for (final target in targets) {
+          final syllabus = target.syllabusItem == null
+              ? await repo.getSyllabus(target.knowledgePointId)
+              : [target.syllabusItem!];
+          final examples = target.syllabusItem != null && source != null
+              ? await source.getRequirementExamples(target.syllabusItem!.id)
+              : await repo.getRealQuestions(target.knowledgePointId, limit: 2);
+          final syllabusText = syllabus
+              .map((s) => '[${s.requirement}] ${s.content}')
+              .join('\n');
+          final examplesText = examples
+              .map((q) {
+                final parts = ['题干：${q.stem}'];
+                if (q.answerIndex >= 0 && q.answerIndex < q.options.length) {
+                  parts.add('选项：${q.options.join('；')}');
+                  parts.add('答案：${q.options[q.answerIndex]}');
+                }
+                if (q.explanation.isNotEmpty) {
+                  parts.add('解析：${q.explanation}');
+                }
+                return parts.join('\n');
+              })
+              .join('\n\n');
+          final materialChunks = searchRelevantChunks(
+            materials,
+            target.knowledgePointName,
           );
-          if (q != null) {
-            if (q.hasFigure) actualFigures++;
-            final qid = await repo.insertQuestion(q);
-            await repo.insertPaperQuestion(paperId, qid, order++);
+          final materialsText = materialChunks.join('\n\n');
+          final prompt = buildPrompt(
+            template: exam.promptTemplate == legacyDefaultPromptTemplate
+                ? defaultPromptTemplate
+                : exam.promptTemplate,
+            subjectName: target.moduleName,
+            knowledgePointName: target.knowledgePointName,
+            knowledgePointPath: target.path.isEmpty
+                ? '${target.moduleName} → ${target.knowledgePointName}'
+                : target.path,
+            questionType: '{本题题型}',
+            structure: distribution.entries
+                .map((e) => '${e.key}:${e.value}题')
+                .join('，'),
+            syllabus: syllabusText,
+            examples: examplesText,
+            materials: materialsText,
+          );
+
+          for (var i = 0; i < target.count; i++) {
+            await control?.checkpoint();
+            final requireFigure = figureSlots.contains(slot);
+            final type = typePlan[slot];
+            final difficulty = difficultyPlan[slot++];
+            final questionPoints = type == kQuestionTypeAnswer
+                ? answerPoints[answerIndex++]
+                : points[type]!;
+            final q = await _generateOne(
+              control: control,
+              type: type,
+              difficulty: difficulty,
+              answerPoints: type == kQuestionTypeAnswer ? questionPoints : null,
+              requireFigure: requireFigure,
+              moduleId: target.moduleId,
+              knowledgePointId: target.knowledgePointId,
+              knowledgePointName: target.knowledgePointName,
+              syllabusText:
+                  '大纲路径：${target.path}\n考点：${target.knowledgePointName}\n$syllabusText',
+              syllabusItemId: target.syllabusItem?.id,
+              chapterId: target.chapterId,
+              prompt:
+                  '${prompt.replaceAll('{本题题型}', type)}\n${difficulty.prompt}\n${questionTypeSchema(type, difficulty: difficulty.name)}\n${requireFigure ? figurePrompt : '本题不配图，不输出figure字段，题干不得引用未提供的图。'}',
+              usedStems: usedStems,
+            );
+            if (q != null) {
+              if (q.hasFigure) actualFigures++;
+              Future<void> save() async {
+                final qid = await repo.insertQuestion(q);
+                await repo.insertPaperQuestion(
+                  paperId,
+                  qid,
+                  order,
+                  points: questionPoints,
+                );
+              }
+
+              final repository = repo;
+              if (repository is DriftGenerationRepository) {
+                await repository.db.transaction(save);
+              } else {
+                await save();
+              }
+              order++;
+              generated++;
+              savedInActivePaper++;
+            }
+            processed++;
+            report(p + 1);
           }
         }
+        if (control?.isCancelled == true &&
+            savedInActivePaper < typePlan.length) {
+          throw const GenerationCancelled();
+        }
+        figureResults[paperId] = FigureGenerationResult(
+          planned: figureSlots.length,
+          actual: actualFigures,
+        );
+        await repo.updatePaperStatus(paperId, 'done');
+        activePaper = null;
       }
-      figureResults[paperId] = FigureGenerationResult(
-        planned: figureSlots.length,
-        actual: actualFigures,
-      );
-      await repo.updatePaperStatus(paperId, 'done');
+    } on GenerationCancelled {
+      if (activePaper != null) {
+        await repo.updatePaperStatus(
+          activePaper,
+          savedInActivePaper == 0 ? 'cancelled_empty' : 'cancelled',
+        );
+      }
     }
     return paperIds;
   }
 
   Future<QuestionData?> _generateOne({
+    required GenerationControl? control,
     int? syllabusItemId,
     int? chapterId,
     required String type,
+    required QuestionDifficulty difficulty,
+    required int? answerPoints,
     required bool requireFigure,
     required int moduleId,
     required int knowledgePointId,
@@ -224,11 +326,15 @@ class GenerationService {
     // 生成候选：最多 3 次，跳过非法 JSON 与重复题干。
     GeneratedQuestion? q;
     for (var i = 0; i < 3; i++) {
+      await control?.checkpoint();
       try {
         final raw = await llm.generateJson(
           systemPrompt: '你是考研命题专家，只输出 JSON。',
-          userPrompt: prompt,
+          userPrompt: answerPoints == null
+              ? prompt
+              : '$prompt\n${answerPointsGuidance(answerPoints)}',
         );
+        await control?.checkpoint();
         final json = jsonDecode(raw) as Map<String, dynamic>;
         if (validateGeneratedQuestion(
               json,
@@ -236,13 +342,30 @@ class GenerationService {
               requireFigure: requireFigure,
             ) !=
             null) {
+          AppLog.record(
+            AppLogEvent.candidateRejected,
+            level: AppLogLevel.warning,
+          );
           continue;
         }
-        final g = GeneratedQuestion.fromJson({...json, 'type': type});
+        final g = GeneratedQuestion.fromJson({
+          ...json,
+          'type': type,
+          'difficulty': difficulty.name,
+        });
         if (usedStems.contains(_norm(g.stem))) continue;
         q = g;
         break;
-      } catch (_) {
+      } on GenerationCancelled {
+        rethrow;
+      } catch (error, stack) {
+        await control?.checkpoint();
+        AppLog.record(
+          AppLogEvent.candidateRejected,
+          level: AppLogLevel.warning,
+          error: error,
+          stack: stack,
+        );
         continue;
       }
     }
@@ -252,31 +375,57 @@ class GenerationService {
     Uint8List? finalImage;
     try {
       for (var round = 0; round < _maxReviseRounds; round++) {
+        await control?.checkpoint();
         Uint8List? image;
         ReviewResult review;
         try {
-          if (requireFigure) image = await figures.create(current.figure!);
+          if (requireFigure) {
+            image = await figures.create(
+              current.figure!,
+              beforeModelRequest: control?.checkpoint,
+            );
+            await control?.checkpoint();
+          }
           review = await reviewer.review(
             q: current,
             knowledgePointName: knowledgePointName,
             syllabusText: syllabusText,
             image: image,
+            answerPoints: answerPoints,
           );
-        } catch (error) {
+        } on GenerationCancelled {
+          rethrow;
+        } catch (error, stack) {
+          AppLog.record(
+            AppLogEvent.candidateRejected,
+            level: AppLogLevel.warning,
+            error: error,
+            stack: stack,
+          );
           review = ReviewResult(pass: false, issues: ['配图生成或审核失败：$error']);
         }
+        await control?.checkpoint();
         if (review.pass) {
           finalImage = image;
           break;
         }
-        if (round == _maxReviseRounds - 1) return null;
+        if (round == _maxReviseRounds - 1) {
+          AppLog.record(
+            AppLogEvent.candidateRejected,
+            level: AppLogLevel.warning,
+          );
+          return null;
+        }
         final revised = await reviser.revise(
           q: current,
           issues: review.issues,
           knowledgePointName: knowledgePointName,
           syllabusText: syllabusText,
           requireFigure: requireFigure,
+          difficulty: difficulty,
+          answerPoints: answerPoints,
         );
+        await control?.checkpoint();
         if (revised == null || usedStems.contains(_norm(revised.stem))) {
           return null;
         }
@@ -294,7 +443,15 @@ class GenerationService {
         syllabusItemId,
         chapterId,
       );
-    } catch (_) {
+    } on GenerationCancelled {
+      rethrow;
+    } catch (error, stack) {
+      AppLog.record(
+        AppLogEvent.candidateRejected,
+        level: AppLogLevel.error,
+        error: error,
+        stack: stack,
+      );
       return null;
     }
   }

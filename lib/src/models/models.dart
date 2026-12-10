@@ -1,7 +1,11 @@
 import 'dart:convert';
 
 const defaultPromptTemplate =
-    '你是考研命题专家。请根据以下考纲要求，为「{科目名}」的「{题型}」生成题目。\n考试结构：{组卷结构}\n【本知识点考纲要求】\n{考纲内容}\n【往年真题样例（风格参考，不要照抄）】\n{真题样例}\n【参考资料】\n{参考资料}\n请生成 1 道单选题，严格按 JSON 输出：{"stem":"题干","options":["A","B","C","D"],"answer":0,"explanation":"解析","difficulty":"medium"}，answer 为正确选项下标(0-3)。';
+    '你是考研命题专家。请根据以下考纲要求，为「{科目名}」的「{题型}」生成题目。\n考试结构：{组卷结构}\n【本知识点考纲要求】\n{考纲内容}\n【往年真题样例（风格参考，不要照抄）】\n{真题样例}\n【参考资料】\n{参考资料}';
+
+const legacyDefaultPromptTemplate =
+    '$defaultPromptTemplate\n'
+    '请生成 1 道单选题，严格按 JSON 输出：{"stem":"题干","options":["A","B","C","D"],"answer":0,"explanation":"解析","difficulty":"medium"}，answer 为正确选项下标(0-3)。';
 
 class ApiConfig {
   final String endpoint;
@@ -113,6 +117,7 @@ class SyllabusItemInfo {
 
 class RequirementInfo extends SyllabusItemInfo {
   final int moduleId, chapterId;
+  final int? outlineOrder;
   final String moduleName, knowledgePointName, path;
   RequirementInfo({
     required super.id,
@@ -125,6 +130,7 @@ class RequirementInfo extends SyllabusItemInfo {
     required this.moduleName,
     required this.knowledgePointName,
     required this.path,
+    this.outlineOrder,
   });
 }
 
@@ -139,7 +145,26 @@ const kQuestionTypes = [
   kQuestionTypeAnswer,
 ];
 
+const defaultQuestionPoints = {
+  kQuestionTypeSingle: 2,
+  kQuestionTypeMultiple: 3,
+  kQuestionTypeBlank: 2,
+  kQuestionTypeAnswer: 10,
+};
+
+bool validQuestionPoints(int? points) =>
+    points != null && points >= 1 && points <= 1000;
+
+typedef QuestionExamSource = ({
+  String? examCode,
+  int? year,
+  int? questionNumber,
+});
+
 class QuestionData {
+  final QuestionExamSource? examSource;
+  final int? paperPoints;
+  int get points => paperPoints ?? defaultQuestionPoints[type] ?? 2;
   final List<String> knowledgePoints;
   final int? id;
   final int moduleId;
@@ -157,6 +182,8 @@ class QuestionData {
   final List<String> images; // 题目配图的本地路径
   final bool hasFigure;
   QuestionData({
+    this.examSource,
+    this.paperPoints,
     this.knowledgePoints = const [],
     this.id,
     required this.moduleId,
@@ -179,6 +206,8 @@ class QuestionData {
     List<String>? images,
     List<String>? knowledgePoints,
   }) => QuestionData(
+    examSource: examSource,
+    paperPoints: paperPoints,
     knowledgePoints: knowledgePoints ?? this.knowledgePoints,
     id: id,
     moduleId: moduleId,

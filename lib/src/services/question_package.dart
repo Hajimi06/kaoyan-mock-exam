@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show compute;
 
 import '../models/models.dart';
 import 'question_json.dart';
@@ -26,6 +27,25 @@ class QuestionPackage {
     }
   }
 }
+
+Future<QuestionPackage> parseQuestionPackageInBackground(
+  List<int> bytes, {
+  required bool zipped,
+  required int moduleId,
+  Map<String, int> subjects = const {},
+}) => compute(
+  _parseQuestionPackageRequest,
+  (bytes: bytes, zipped: zipped, moduleId: moduleId, subjects: subjects),
+);
+
+QuestionPackage _parseQuestionPackageRequest(
+  ({List<int> bytes, bool zipped, int moduleId, Map<String, int> subjects}) request,
+) => parseQuestionPackage(
+  request.bytes,
+  zipped: request.zipped,
+  moduleId: request.moduleId,
+  subjects: request.subjects,
+);
 
 QuestionPackage parseQuestionPackage(
   List<int> bytes, {

@@ -3,6 +3,21 @@ import 'package:mock_exam/src/models/models.dart';
 import 'package:mock_exam/src/services/question_json.dart';
 
 void main() {
+  test('top-level exam fields are independently optional', () {
+    QuestionData parse(String fields) => parseQuestionsJson(
+      '{"questions":[{"type":"单选","stem":"题","options":["甲","乙"],"answer":0$fields}]}',
+      1,
+    ).single;
+
+    expect(parse('').examSource, isNull);
+    expect(parse(',"examCode":" 408 "').examSource,
+        (examCode: '408', year: null, questionNumber: null));
+    expect(parse(',"year":2025').examSource,
+        (examCode: null, year: 2025, questionNumber: null));
+    expect(parse(',"questionNumber":23').examSource,
+        (examCode: null, year: null, questionNumber: 23));
+    expect(() => parse(',"questionNumber":0'), throwsFormatException);
+  });
   test('subject resolves module and missing subject keeps fallback', () {
     final text =
         '{"questions":[{"subject":" 数据结构 ","type":"单选","stem":"题","options":["甲","乙"],"answer":0}]}';

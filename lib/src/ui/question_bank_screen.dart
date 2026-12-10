@@ -4,9 +4,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart';
 
 import '../services/question_package.dart';
+import '../services/app_log.dart';
 import '../data/generation_repository.dart';
 import '../data/requirement_repository.dart';
 import '../services/question_matcher.dart';
@@ -290,14 +290,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       }
       final bytes = await file.readAsBytes();
       final zipped = file.name.toLowerCase().endsWith('.zip');
-      final package = await compute(
-        (List<int> data) => parseQuestionPackage(
-          data,
-          zipped: zipped,
-          moduleId: moduleId,
-          subjects: subjects,
-        ),
+      final package = await parseQuestionPackageInBackground(
         bytes,
+        zipped: zipped,
+        moduleId: moduleId,
+        subjects: subjects,
       );
       temporary = await Directory.systemTemp.createTemp('question-import-');
       final paths = <String, String>{};
@@ -323,6 +320,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         paths[entry.key] = unique.path;
       }
       if (!mounted || ref.read(currentExamProvider) != examId) return;
+      AppLog.record(
+        AppLogEvent.importRead,
+        level: package.issues.isEmpty ? AppLogLevel.info : AppLogLevel.warning,
+        count: package.questions.length,
+      );
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -344,8 +346,14 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         ),
       );
       await _load();
-    } catch (e) {
-      _toast('题库读取失败：$e');
+    } catch (e, stack) {
+      AppLog.record(
+        AppLogEvent.importRead,
+        level: AppLogLevel.error,
+        error: e,
+        stack: stack,
+      );
+      _toast(e is FormatException ? '题库读取失败：${e.message}' : '题库读取失败，请检查文件后重试');
     } finally {
       if (temporary != null) await temporary.delete(recursive: true);
       if (mounted) setState(() => _readingFile = false);
@@ -425,7 +433,13 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         ),
       );
       await _load();
-    } catch (e) {
+    } catch (e, stack) {
+      AppLog.record(
+        AppLogEvent.importRead,
+        level: AppLogLevel.error,
+        error: e,
+        stack: stack,
+      );
       _toast('解析失败：$e');
     }
   }

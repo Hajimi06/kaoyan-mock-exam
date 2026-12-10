@@ -3520,8 +3520,23 @@ class $PaperQuestionsTable extends PaperQuestions
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _pointsMeta = const VerificationMeta('points');
   @override
-  List<GeneratedColumn> get $columns => [id, paperId, questionId, orderIndex];
+  late final GeneratedColumn<int> points = GeneratedColumn<int>(
+    'points',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    paperId,
+    questionId,
+    orderIndex,
+    points,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3561,6 +3576,12 @@ class $PaperQuestionsTable extends PaperQuestions
     } else if (isInserting) {
       context.missing(_orderIndexMeta);
     }
+    if (data.containsKey('points')) {
+      context.handle(
+        _pointsMeta,
+        points.isAcceptableOrUnknown(data['points']!, _pointsMeta),
+      );
+    }
     return context;
   }
 
@@ -3586,6 +3607,10 @@ class $PaperQuestionsTable extends PaperQuestions
         DriftSqlType.int,
         data['${effectivePrefix}order_index'],
       )!,
+      points: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}points'],
+      ),
     );
   }
 
@@ -3600,11 +3625,13 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
   final int paperId;
   final int questionId;
   final int orderIndex;
+  final int? points;
   const PaperQuestion({
     required this.id,
     required this.paperId,
     required this.questionId,
     required this.orderIndex,
+    this.points,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3613,6 +3640,9 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
     map['paper_id'] = Variable<int>(paperId);
     map['question_id'] = Variable<int>(questionId);
     map['order_index'] = Variable<int>(orderIndex);
+    if (!nullToAbsent || points != null) {
+      map['points'] = Variable<int>(points);
+    }
     return map;
   }
 
@@ -3622,6 +3652,9 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
       paperId: Value(paperId),
       questionId: Value(questionId),
       orderIndex: Value(orderIndex),
+      points: points == null && nullToAbsent
+          ? const Value.absent()
+          : Value(points),
     );
   }
 
@@ -3635,6 +3668,7 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
       paperId: serializer.fromJson<int>(json['paperId']),
       questionId: serializer.fromJson<int>(json['questionId']),
       orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      points: serializer.fromJson<int?>(json['points']),
     );
   }
   @override
@@ -3645,6 +3679,7 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
       'paperId': serializer.toJson<int>(paperId),
       'questionId': serializer.toJson<int>(questionId),
       'orderIndex': serializer.toJson<int>(orderIndex),
+      'points': serializer.toJson<int?>(points),
     };
   }
 
@@ -3653,11 +3688,13 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
     int? paperId,
     int? questionId,
     int? orderIndex,
+    Value<int?> points = const Value.absent(),
   }) => PaperQuestion(
     id: id ?? this.id,
     paperId: paperId ?? this.paperId,
     questionId: questionId ?? this.questionId,
     orderIndex: orderIndex ?? this.orderIndex,
+    points: points.present ? points.value : this.points,
   );
   PaperQuestion copyWithCompanion(PaperQuestionsCompanion data) {
     return PaperQuestion(
@@ -3669,6 +3706,7 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
       orderIndex: data.orderIndex.present
           ? data.orderIndex.value
           : this.orderIndex,
+      points: data.points.present ? data.points.value : this.points,
     );
   }
 
@@ -3678,13 +3716,14 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
           ..write('id: $id, ')
           ..write('paperId: $paperId, ')
           ..write('questionId: $questionId, ')
-          ..write('orderIndex: $orderIndex')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('points: $points')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, paperId, questionId, orderIndex);
+  int get hashCode => Object.hash(id, paperId, questionId, orderIndex, points);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3692,7 +3731,8 @@ class PaperQuestion extends DataClass implements Insertable<PaperQuestion> {
           other.id == this.id &&
           other.paperId == this.paperId &&
           other.questionId == this.questionId &&
-          other.orderIndex == this.orderIndex);
+          other.orderIndex == this.orderIndex &&
+          other.points == this.points);
 }
 
 class PaperQuestionsCompanion extends UpdateCompanion<PaperQuestion> {
@@ -3700,17 +3740,20 @@ class PaperQuestionsCompanion extends UpdateCompanion<PaperQuestion> {
   final Value<int> paperId;
   final Value<int> questionId;
   final Value<int> orderIndex;
+  final Value<int?> points;
   const PaperQuestionsCompanion({
     this.id = const Value.absent(),
     this.paperId = const Value.absent(),
     this.questionId = const Value.absent(),
     this.orderIndex = const Value.absent(),
+    this.points = const Value.absent(),
   });
   PaperQuestionsCompanion.insert({
     this.id = const Value.absent(),
     required int paperId,
     required int questionId,
     required int orderIndex,
+    this.points = const Value.absent(),
   }) : paperId = Value(paperId),
        questionId = Value(questionId),
        orderIndex = Value(orderIndex);
@@ -3719,12 +3762,14 @@ class PaperQuestionsCompanion extends UpdateCompanion<PaperQuestion> {
     Expression<int>? paperId,
     Expression<int>? questionId,
     Expression<int>? orderIndex,
+    Expression<int>? points,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (paperId != null) 'paper_id': paperId,
       if (questionId != null) 'question_id': questionId,
       if (orderIndex != null) 'order_index': orderIndex,
+      if (points != null) 'points': points,
     });
   }
 
@@ -3733,12 +3778,14 @@ class PaperQuestionsCompanion extends UpdateCompanion<PaperQuestion> {
     Value<int>? paperId,
     Value<int>? questionId,
     Value<int>? orderIndex,
+    Value<int?>? points,
   }) {
     return PaperQuestionsCompanion(
       id: id ?? this.id,
       paperId: paperId ?? this.paperId,
       questionId: questionId ?? this.questionId,
       orderIndex: orderIndex ?? this.orderIndex,
+      points: points ?? this.points,
     );
   }
 
@@ -3757,6 +3804,9 @@ class PaperQuestionsCompanion extends UpdateCompanion<PaperQuestion> {
     if (orderIndex.present) {
       map['order_index'] = Variable<int>(orderIndex.value);
     }
+    if (points.present) {
+      map['points'] = Variable<int>(points.value);
+    }
     return map;
   }
 
@@ -3766,7 +3816,8 @@ class PaperQuestionsCompanion extends UpdateCompanion<PaperQuestion> {
           ..write('id: $id, ')
           ..write('paperId: $paperId, ')
           ..write('questionId: $questionId, ')
-          ..write('orderIndex: $orderIndex')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('points: $points')
           ..write(')'))
         .toString();
   }
@@ -9913,6 +9964,7 @@ typedef $$PaperQuestionsTableCreateCompanionBuilder =
       required int paperId,
       required int questionId,
       required int orderIndex,
+      Value<int?> points,
     });
 typedef $$PaperQuestionsTableUpdateCompanionBuilder =
     PaperQuestionsCompanion Function({
@@ -9920,6 +9972,7 @@ typedef $$PaperQuestionsTableUpdateCompanionBuilder =
       Value<int> paperId,
       Value<int> questionId,
       Value<int> orderIndex,
+      Value<int?> points,
     });
 
 final class $$PaperQuestionsTableReferences
@@ -9981,6 +10034,11 @@ class $$PaperQuestionsTableFilterComposer
 
   ColumnFilters<int> get orderIndex => $composableBuilder(
     column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get points => $composableBuilder(
+    column: $table.points,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10050,6 +10108,11 @@ class $$PaperQuestionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get points => $composableBuilder(
+    column: $table.points,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$PapersTableOrderingComposer get paperId {
     final $$PapersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10113,6 +10176,9 @@ class $$PaperQuestionsTableAnnotationComposer
     column: $table.orderIndex,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get points =>
+      $composableBuilder(column: $table.points, builder: (column) => column);
 
   $$PapersTableAnnotationComposer get paperId {
     final $$PapersTableAnnotationComposer composer = $composerBuilder(
@@ -10195,11 +10261,13 @@ class $$PaperQuestionsTableTableManager
                 Value<int> paperId = const Value.absent(),
                 Value<int> questionId = const Value.absent(),
                 Value<int> orderIndex = const Value.absent(),
+                Value<int?> points = const Value.absent(),
               }) => PaperQuestionsCompanion(
                 id: id,
                 paperId: paperId,
                 questionId: questionId,
                 orderIndex: orderIndex,
+                points: points,
               ),
           createCompanionCallback:
               ({
@@ -10207,11 +10275,13 @@ class $$PaperQuestionsTableTableManager
                 required int paperId,
                 required int questionId,
                 required int orderIndex,
+                Value<int?> points = const Value.absent(),
               }) => PaperQuestionsCompanion.insert(
                 id: id,
                 paperId: paperId,
                 questionId: questionId,
                 orderIndex: orderIndex,
+                points: points,
               ),
           withReferenceMapper: (p0) => p0
               .map(

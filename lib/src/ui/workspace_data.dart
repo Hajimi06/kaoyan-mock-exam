@@ -40,7 +40,9 @@ final workspaceDataProvider = FutureProvider.autoDispose<WorkspaceData?>((
     modules: results[0] as List<ModuleInfo>,
     points: results[1] as List<KnowledgePointInfo>,
     questions: results[2] as List<QuestionData>,
-    papers: results[3] as List<PaperData>,
+    papers: (results[3] as List<PaperData>)
+        .where((paper) => paper.status != 'cancelled_empty')
+        .toList(),
     accuracy: results[4] as List<KpAccuracy>,
   );
 });

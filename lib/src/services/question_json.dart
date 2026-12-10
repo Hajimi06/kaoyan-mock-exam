@@ -7,6 +7,9 @@ const _template = '''
   "questions": [
     {
       "subject": "",
+      "examCode": null,
+      "year": null,
+      "questionNumber": null,
       "knowledgePoints": [],
       "type": "单选",
       "stem": "在单链表中删除某结点后继的时间复杂度是（　）。",
@@ -85,6 +88,7 @@ List<QuestionData> parseQuestionsJson(
 }
 
 QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
+  final examSource = _parseExamFields(j, idx);
   final points = ((j['knowledgePoints'] as List?) ?? const [])
       .cast<String>()
       .map((p) => p.trim())
@@ -107,6 +111,7 @@ QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
         throw FormatException('$prefix：单选 answer 越界');
       }
       return QuestionData(
+        examSource: examSource,
         knowledgePoints: points,
         moduleId: moduleId,
         stem: stem,
@@ -134,6 +139,7 @@ QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
         }
       }
       return QuestionData(
+        examSource: examSource,
         knowledgePoints: points,
         moduleId: moduleId,
         stem: stem,
@@ -160,6 +166,7 @@ QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
         throw FormatException('$prefix：答案不能为空');
       }
       return QuestionData(
+        examSource: examSource,
         knowledgePoints: points,
         moduleId: moduleId,
         stem: stem,
@@ -176,6 +183,23 @@ QuestionData _parseOne(Map<String, dynamic> j, int moduleId, int idx) {
     default:
       throw FormatException('$prefix：未知题型 "$type"（应为 单选/多选/填空/解答）');
   }
+}
+
+QuestionExamSource? _parseExamFields(Map<String, dynamic> question, int index) {
+  final code = question['examCode'];
+  if (code != null && (code is! String || code.trim().isEmpty)) {
+    throw FormatException('第 $index 题：examCode 必须是非空字符串');
+  }
+  final year = question['year'];
+  if (year != null && (year is! int || year < 1 || year > 9999)) {
+    throw FormatException('第 $index 题：year 必须是 1–9999 的整数');
+  }
+  final number = question['questionNumber'];
+  if (number != null && (number is! int || number < 1)) {
+    throw FormatException('第 $index 题：questionNumber 必须是正整数');
+  }
+  if (code == null && year == null && number == null) return null;
+  return (examCode: (code as String?)?.trim(), year: year as int?, questionNumber: number as int?);
 }
 
 List<String> _parseOptions(Map<String, dynamic> j, int idx) {

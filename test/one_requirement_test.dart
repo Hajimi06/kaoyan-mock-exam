@@ -74,6 +74,7 @@ void main() {
         timeSpentMs: 1,
       ),
     );
+    await db.customStatement('ALTER TABLE paper_questions DROP COLUMN points');
     await db.customStatement('PRAGMA user_version = 10');
     await db.close();
     db = AppDatabase.forTesting(NativeDatabase(file));

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'app_log.dart';
+
 abstract class ImageGenerationClient {
   Future<Uint8List> generateImage(String prompt);
 }
@@ -18,6 +20,32 @@ class OpenAIImageClient implements ImageGenerationClient {
   }) : _http = httpClient ?? http.Client();
   @override
   Future<Uint8List> generateImage(String prompt) async {
+    final timer = Stopwatch()..start();
+    int? statusCode;
+    Object? failure;
+    StackTrace? trace;
+    try {
+      return await _generateImage(prompt, (status) => statusCode = status);
+    } catch (error, stack) {
+      failure = error;
+      trace = stack;
+      rethrow;
+    } finally {
+      AppLog.record(
+        AppLogEvent.imageModelRequest,
+        level: failure == null ? AppLogLevel.info : AppLogLevel.error,
+        error: failure,
+        stack: trace,
+        durationMs: timer.elapsedMilliseconds,
+        statusCode: statusCode,
+      );
+    }
+  }
+
+  Future<Uint8List> _generateImage(
+    String prompt,
+    void Function(int) onStatus,
+  ) async {
     final response = await _http
         .post(
           Uri.parse(
@@ -35,6 +63,7 @@ class OpenAIImageClient implements ImageGenerationClient {
           }),
         )
         .timeout(const Duration(seconds: 180));
+    onStatus(response.statusCode);
     if (response.statusCode != 200) {
       throw Exception('图片生成接口返回 ${response.statusCode}');
     }
@@ -57,6 +86,7 @@ class OpenAIImageClient implements ImageGenerationClient {
       throw const FormatException('图片地址无效');
     }
     final image = await _http.get(uri).timeout(const Duration(seconds: 60));
+    onStatus(image.statusCode);
     if (image.statusCode != 200 || image.bodyBytes.length > 20 * 1024 * 1024) {
       throw const FormatException('生成图片下载失败或过大');
     }

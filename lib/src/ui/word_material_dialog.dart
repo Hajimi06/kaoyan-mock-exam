@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design_system/design_system.dart';
 import '../services/word_material_import.dart';
+import '../services/app_log.dart';
 import 'word_material_provider.dart';
 import '../models/models.dart';
 import 'material_preview_screen.dart';
@@ -36,8 +37,15 @@ class _WordMaterialDialogState extends ConsumerState<WordMaterialDialog> {
     });
     try {
       final material = await ref.read(wordMaterialPickerProvider)();
+      if (material != null) AppLog.record(AppLogEvent.materialRead);
       if (mounted && material != null) setState(() => _material = material);
-    } catch (error) {
+    } catch (error, stack) {
+      AppLog.record(
+        AppLogEvent.materialRead,
+        level: AppLogLevel.error,
+        error: error,
+        stack: stack,
+      );
       if (!mounted) return;
       setState(() {
         _material = null;

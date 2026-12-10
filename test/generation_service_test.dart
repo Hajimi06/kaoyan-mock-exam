@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'dart:convert';
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -9,6 +10,8 @@ import 'package:mock_exam/src/services/figure_service.dart';
 import 'package:mock_exam/src/data/generation_repository.dart';
 import 'package:mock_exam/src/models/models.dart';
 import 'package:mock_exam/src/services/generation_service.dart';
+import 'package:mock_exam/src/services/generation_control.dart';
+import 'package:mock_exam/src/services/question_difficulty.dart';
 import 'package:mock_exam/src/services/llm_client.dart';
 
 class _FakeRepo implements GenerationRepository {
@@ -24,6 +27,8 @@ class _FakeRepo implements GenerationRepository {
   });
   final savedQuestions = <QuestionData>[];
   final paperQuestions = <(int, int, int)>[];
+  final paperQuestionPoints = <int?>[];
+  final statuses = <String>[];
   int? paperId;
   int? materialExam;
   int _paperSeq = 0;
@@ -92,13 +97,21 @@ class _FakeRepo implements GenerationRepository {
   }
 
   @override
-  Future<void> updatePaperStatus(int paperId, String status) async {}
+  Future<void> updatePaperStatus(int paperId, String status) async {
+    statuses.add(status);
+  }
+
   @override
   Future<void> insertPaperQuestion(
     int paperId,
     int questionId,
-    int orderIndex,
-  ) async => paperQuestions.add((paperId, questionId, orderIndex));
+    int orderIndex, {
+    int? points,
+  }) async {
+    paperQuestions.add((paperId, questionId, orderIndex));
+    paperQuestionPoints.add(points);
+  }
+
   @override
   Future<List<QuestionData>> getPaperQuestions(int paperId) async => [];
   @override
@@ -405,6 +418,167 @@ void main() {
       );
     },
   );
+  test('reports saved progress, pauses the next request and cancels remaining work', () async {
+    final repo = _figureRepo();
+    final llm = _MixedLLM()..rejected = true;
+    final control = GenerationControl();
+    final paused = Completer<void>();
+    final updates = <GenerationProgress>[];
+    final generation = GenerationService(repo: repo, llm: llm).generatePapers(
+      examId: 1,
+      title: '可暂停套卷',
+      parallelCount: 2,
+      subjectDistribution: {'A': 3},
+      control: control,
+      onProgress: (progress) {
+        updates.add(progress);
+        if (progress.generated == 1 && !paused.isCompleted) {
+          control.pause();
+          paused.complete();
+        }
+        if (progress.generated == 2) control.cancel();
+      },
+    );
+    await paused.future;
+    await Future<void>.delayed(Duration.zero);
+    expect(llm.prompts, hasLength(2));
+    expect(repo.paperQuestions, hasLength(1));
+    control.resume();
+    expect(await generation, [1]);
+    expect(updates.map((p) => p.generated), [0, 1, 2]);
+    expect(updates.last.total, 6);
+    expect(repo.paperQuestions, hasLength(2));
+    expect(repo.statuses, ['cancelled']);
+  });
+
+  test(
+    'cancel during a model request preserves no unreviewed questions',
+    () async {
+      final repo = _figureRepo();
+      final llm = _PendingGenerationLLM();
+      final control = GenerationControl();
+      final generation = GenerationService(repo: repo, llm: llm).generatePapers(
+        examId: 1,
+        title: '取消',
+        subjectDistribution: {'A': 2},
+        control: control,
+      );
+      await llm.started.future;
+      control.cancel();
+      llm.finish.complete(
+        '{"type":"单选","stem":"题目","options":["甲","乙","丙","丁"],"answer":0,"explanation":"解析"}',
+      );
+      expect(await generation, [1]);
+      expect(llm.calls, 1);
+      expect(repo.savedQuestions, isEmpty);
+      expect(repo.statuses, ['cancelled_empty']);
+    },
+  );
+
+  test(
+    'cancelling a failed last retry does not mark an empty paper done',
+    () async {
+      final repo = _figureRepo();
+      final llm = _PendingGenerationLLM(holdAt: 3);
+      final control = GenerationControl();
+      final generation = GenerationService(repo: repo, llm: llm).generatePapers(
+        examId: 1,
+        title: '最后一次重试',
+        subjectDistribution: {'A': 1},
+        control: control,
+      );
+      await llm.started.future;
+      control.cancel();
+      llm.finish.complete('{}');
+      await generation;
+      expect(llm.calls, 3);
+      expect(repo.statuses, ['cancelled_empty']);
+    },
+  );
+
+  test('difficulty ratio sets per-paper quotas and each slot prompt', () async {
+    final normal = planQuestionDifficulties(defaultDifficultyRatio, 40);
+    expect(
+      QuestionDifficulty.values.map((d) => normal.where((v) => v == d).length),
+      [17, 17, 6],
+    );
+    final repo = _figureRepo();
+    final llm = _MixedLLM()..rejected = true;
+    await GenerationService(repo: repo, llm: llm).generatePapers(
+      examId: 1,
+      title: '分档',
+      parallelCount: 2,
+      subjectDistribution: {'A': 3},
+      difficultyRatio: {
+        QuestionDifficulty.easy: 1,
+        QuestionDifficulty.medium: 0,
+        QuestionDifficulty.hard: 2,
+      },
+    );
+    expect(repo.savedQuestions.map((q) => q.difficulty), [
+      'hard',
+      'easy',
+      'hard',
+      'hard',
+      'easy',
+      'hard',
+    ]);
+    expect(
+      llm.prompts.where((p) => p.contains(QuestionDifficulty.hard.prompt)),
+      hasLength(4),
+    );
+    expect(
+      llm.prompts.where((p) => p.contains(QuestionDifficulty.easy.prompt)),
+      hasLength(2),
+    );
+  });
+
+  test('answer points reach generation, review and revision', () async {
+    final repo = _figureRepo();
+    final llm = _MixedLLM();
+    await GenerationService(repo: repo, llm: llm).generatePapers(
+      examId: 1,
+      title: '解答题',
+      subjectDistribution: {'A': 1},
+      questionTypeCounts: {kQuestionTypeAnswer: 1},
+      questionTypePoints: {kQuestionTypeAnswer: 12},
+    );
+    expect(repo.savedQuestions.single.type, kQuestionTypeAnswer);
+    expect(llm.prompts, hasLength(4));
+    for (final prompt in llm.prompts) {
+      expect(prompt, contains('本题满分：12 分'));
+    }
+    expect(llm.prompts.first, contains('评分点'));
+    expect(llm.prompts[1], contains('合计'));
+    expect(llm.prompts[2], contains('评分点'));
+  });
+
+  test(
+    'distinct answer points reach the model and persist in each parallel paper',
+    () async {
+      final repo = _figureRepo();
+      final llm = _MixedLLM();
+      final ids = await GenerationService(repo: repo, llm: llm).generatePapers(
+        examId: 1,
+        title: '解答题',
+        subjectDistribution: {'A': 3},
+        questionTypeCounts: {kQuestionTypeAnswer: 2, kQuestionTypeSingle: 1},
+        answerQuestionPoints: [12, 8],
+        parallelCount: 2,
+      );
+      expect(ids, hasLength(2));
+      expect(repo.paperQuestionPoints, [12, 2, 8, 12, 2, 8]);
+      final answerPrompts = llm.prompts
+          .where((prompt) => prompt.contains('本题满分'))
+          .toList();
+      final firstPoints = RegExp(r'本题满分：(\d+) 分');
+      expect(
+        answerPrompts.map((prompt) => firstPoints.firstMatch(prompt)!.group(1)),
+        ['12', '12', '12', '12', '8', '8', '12', '12', '8', '8'],
+      );
+    },
+  );
+
   test(
     'figure quotas persist actual reviewed images across independent papers',
     () async {
@@ -498,14 +672,35 @@ void main() {
   });
 }
 
-class _MixedLLM implements LLMClient {
-  int seq = 0;
-  bool rejected = false;
+class _PendingGenerationLLM implements LLMClient {
+  final int holdAt;
+  _PendingGenerationLLM({this.holdAt = 1});
+  final started = Completer<void>();
+  final finish = Completer<String>();
+  int calls = 0;
+
   @override
   Future<String> generateJson({
     required String systemPrompt,
     required String userPrompt,
   }) async {
+    calls++;
+    if (calls < holdAt) return '{}';
+    if (!started.isCompleted) started.complete();
+    return finish.future;
+  }
+}
+
+class _MixedLLM implements LLMClient {
+  int seq = 0;
+  bool rejected = false;
+  final prompts = <String>[];
+  @override
+  Future<String> generateJson({
+    required String systemPrompt,
+    required String userPrompt,
+  }) async {
+    prompts.add(userPrompt);
     if (systemPrompt.contains('审核专家')) {
       if (!rejected) {
         rejected = true;
@@ -545,8 +740,10 @@ _FakeRepo _figureRepo() => _FakeRepo(
 
 class _FigureFake extends FigureService {
   @override
-  Future<Uint8List> create(Map<String, dynamic> spec) async =>
-      Uint8List.fromList([1, 2, 3]);
+  Future<Uint8List> create(
+    Map<String, dynamic> spec, {
+    Future<void> Function()? beforeModelRequest,
+  }) async => Uint8List.fromList([1, 2, 3]);
 }
 
 class _VisionFake implements VisionLLMClient {

@@ -164,6 +164,7 @@ void main() {
         'ALTER TABLE questions DROP COLUMN syllabus_item_id',
       );
       await db.customStatement('ALTER TABLE syllabus_items DROP COLUMN weight');
+      await db.customStatement('ALTER TABLE paper_questions DROP COLUMN points');
       await db.customStatement('PRAGMA user_version = 2');
       await db.close();
 

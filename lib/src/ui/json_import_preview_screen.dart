@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/models.dart';
 import '../services/image_store.dart';
+import '../services/app_log.dart';
 import 'providers.dart';
 import '../design_system/design_system.dart';
 
@@ -163,13 +164,15 @@ class _JsonImportPreviewScreenState
       }
       committed = true;
       final added = prepared.length;
+      AppLog.record(AppLogEvent.importSaved, count: added, expected: _questions.length);
       _toast('导入 $added 道，跳过 ${_questions.length - added} 道重复');
       if (mounted) {
         setState(() => _importing = false);
         await WidgetsBinding.instance.endOfFrame;
         if (mounted) Navigator.pop(context);
       }
-    } catch (e) {
+    } catch (e, stack) {
+      AppLog.record(AppLogEvent.importSaved, level: AppLogLevel.error, error: e, stack: stack);
       if (mounted) setState(() => _importError = '导入失败：$e');
     } finally {
       if (!committed) {
@@ -227,6 +230,12 @@ class _JsonImportPreviewScreenState
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
+                if (_questions[i].examSource case final source?)
+                  Text([
+                    if (source.year case final year?) '$year 年',
+                    ?source.examCode,
+                    if (source.questionNumber case final number?) '原卷第 $number 题',
+                  ].join(' · ')),
                 if (_questions[i].knowledgePoints.isNotEmpty)
                   Text('知识点：${_questions[i].knowledgePoints.join('、')}'),
                 QuestionContent(question: _questions[i]),

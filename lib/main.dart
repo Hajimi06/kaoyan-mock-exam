@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'src/ui/launch_quote.dart';
 import 'src/design_system/spring_scene.dart';
 
@@ -6,16 +8,51 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/data/database.dart';
 import 'src/services/image_store.dart';
+import 'src/services/app_log.dart';
 import 'src/ui/workspace_screen.dart';
 import 'src/design_system/design_system.dart';
 import 'src/ui/providers.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-  await ImageStore.init();
   final db = AppDatabase();
-  await seedDefaultExam(db);
-  final quote = await loadLaunchQuote();
+  AppLog.store = AppLogStore(db);
+  final previousFlutterHandler = FlutterError.onError;
+  FlutterError.onError = (details) {
+    AppLog.record(
+      AppLogEvent.frameworkError,
+      level: AppLogLevel.error,
+      error: details.exception,
+      stack: details.stack,
+    );
+    previousFlutterHandler?.call(details);
+  };
+  final previousRuntimeHandler = PlatformDispatcher.instance.onError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppLog.record(
+      AppLogEvent.runtimeError,
+      level: AppLogLevel.error,
+      error: error,
+      stack: stack,
+    );
+    return previousRuntimeHandler?.call(error, stack) ?? false;
+  };
+  final quote = await (() async {
+    try {
+      await ImageStore.init();
+      await seedDefaultExam(db);
+      return await loadLaunchQuote();
+    } catch (error, stack) {
+      AppLog.record(
+        AppLogEvent.startupFailed,
+        level: AppLogLevel.error,
+        error: error,
+        stack: stack,
+      );
+      rethrow;
+    }
+  })();
+  AppLog.record(AppLogEvent.appStarted);
   runApp(
     ProviderScope(
       overrides: [

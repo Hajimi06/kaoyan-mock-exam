@@ -213,9 +213,11 @@ class StudyOverviewScreen extends ConsumerWidget {
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   title: Text(paper.title),
-                  subtitle: Text(
-                    paper.status == 'generating' ? '生成未完成' : '逐题练习 · 查看解析',
-                  ),
+                  subtitle: Text(switch (paper.status) {
+                    'generating' => '生成未完成',
+                    'cancelled' => '已取消生成 · 可练习已保存题目',
+                    _ => '逐题练习 · 查看解析',
+                  }),
                   trailing: paper.status == 'generating'
                       ? null
                       : const Icon(Icons.chevron_right),

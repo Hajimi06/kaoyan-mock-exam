@@ -79,12 +79,33 @@ class SourceRepository {
   Future<String> describe(int questionId) async {
     final row = await db
         .customSelect(
-          'SELECT d.*,s.original_number,s.page_index FROM question_sources s JOIN source_documents d ON d.id=s.source_doc_id WHERE s.question_id=?',
+          'SELECT d.file_name,d.file_path,d.file_hash,s.original_number,'
+          'e.exam_code,e.year,e.question_number FROM questions q '
+          'LEFT JOIN question_exam_sources e ON e.question_id=q.id '
+          'LEFT JOIN question_sources s ON s.question_id=q.id '
+          'LEFT JOIN source_documents d ON d.id=s.source_doc_id WHERE q.id=?',
           variables: [Variable(questionId)],
         )
         .getSingleOrNull();
-    if (row == null) return '该题暂无来源记录（手工录入或历史数据）';
-    final exists = await File(row.read<String>('file_path')).exists();
-    return '来源：${row.read<String>('file_name')}\n原题号：${row.readNullable<int>('original_number') ?? "未记录"}\nSHA-256：${row.read<String>('file_hash')}\n原件：${exists ? "已保存在应用内" : "文件缺失"}';
+    final examCode = row?.readNullable<String>('exam_code');
+    final year = row?.readNullable<int>('year');
+    final number = row?.readNullable<int>('question_number');
+    final filePath = row?.readNullable<String>('file_path');
+    final hasExamSource = examCode != null || year != null || number != null;
+    if (row == null || (!hasExamSource && filePath == null)) {
+      return '该题暂无来源记录（手工录入或历史数据）';
+    }
+    final lines = <String>[
+      if (examCode != null) '考试代码：$examCode',
+      if (year != null) '年份：$year',
+      if (number != null) '原题号：$number',
+      if (filePath != null) ...[
+        '来源：${row.read<String>('file_name')}',
+        '${hasExamSource ? '文件内序号' : '原题号'}：${row.readNullable<int>('original_number') ?? '未记录'}',
+        'SHA-256：${row.read<String>('file_hash')}',
+        '原件：${await File(filePath).exists() ? '已保存在应用内' : '文件缺失'}',
+      ],
+    ];
+    return lines.join('\n');
   }
 }

@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../design_system/design_system.dart';
 
+Set<String> masteryOptions(String current) => {
+  '未标注',
+  '未掌握',
+  '部分掌握',
+  '已掌握',
+  if (current.isNotEmpty) current,
+};
+
 class RequirementEdit {
   final String content, requirement;
   final double weight;
@@ -18,9 +26,8 @@ class RequirementDialog extends StatefulWidget {
 
 class _RequirementDialogState extends State<RequirementDialog> {
   late final _content = TextEditingController(text: widget.item?.content ?? '');
-  late final _level = TextEditingController(
-    text: widget.item?.requirement ?? '未标注',
-  );
+  late final _originalLevel = widget.item?.requirement ?? '未标注';
+  late String _level = _originalLevel.isEmpty ? '未标注' : _originalLevel;
   late final _weight = TextEditingController(
     text: '${widget.item?.weight ?? 1}',
   );
@@ -28,7 +35,6 @@ class _RequirementDialogState extends State<RequirementDialog> {
   @override
   void dispose() {
     _content.dispose();
-    _level.dispose();
     _weight.dispose();
     super.dispose();
   }
@@ -48,12 +54,20 @@ class _RequirementDialogState extends State<RequirementDialog> {
             hintText: '填写一条可独立命题的要求',
           ),
         ),
-        StudyField(
-          controller: _level,
-          decoration: const InputDecoration(
-            labelText: '掌握程度',
-            hintText: '掌握、理解、了解或自定义',
-          ),
+        DropdownButtonFormField<String>(
+          initialValue: _level,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: '掌握程度'),
+          items: [
+            for (final level in masteryOptions(_originalLevel))
+              DropdownMenuItem(
+                value: level,
+                child: Text(level, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (value) {
+            if (value != null) _level = value;
+          },
         ),
         StudyField(
           controller: _weight,
@@ -84,7 +98,7 @@ class _RequirementDialogState extends State<RequirementDialog> {
           }
           Navigator.pop(
             context,
-            RequirementEdit(_content.text.trim(), _level.text.trim(), weight),
+            RequirementEdit(_content.text.trim(), _level, weight),
           );
         },
       ),

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/models.dart';
 import '../design_system/design_system.dart';
+import '../services/app_log.dart';
+import 'app_log_screen.dart';
 import 'providers.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -53,7 +55,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _loaded = true;
         _error = null;
       });
-    } catch (_) {
+    } catch (error, stack) {
+      AppLog.record(
+        AppLogEvent.settingsRead,
+        level: AppLogLevel.error,
+        error: error,
+        stack: stack,
+      );
       if (mounted) setState(() => _error = '模型设置读取失败，请重试。');
     }
   }
@@ -104,12 +112,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
           );
+      AppLog.record(AppLogEvent.settingsSaved);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('模型设置已保存')));
-        Navigator.pop(context);
+        if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
       }
-    } catch (_) {
+    } catch (error, stack) {
+      AppLog.record(
+        AppLogEvent.settingsSaved,
+        level: AppLogLevel.error,
+        error: error,
+        stack: stack,
+      );
       if (mounted) setState(() => _error = '保存失败，输入内容已保留，请重试。');
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -119,6 +134,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) => StudyPage(
     title: '全局设置',
+    actions: [
+      TextButton(
+        onPressed: _saving
+            ? null
+            : () {
+                final log = AppLogStore(ref.read(databaseProvider));
+                Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(builder: (_) => AppLogScreen(store: log)),
+                );
+              },
+        child: const Text('应用日志'),
+      ),
+    ],
     bottomAction: _loaded
         ? StudyButton(label: '保存模型设置', busy: _saving, onPressed: _save)
         : null,

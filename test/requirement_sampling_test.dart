@@ -18,6 +18,41 @@ RequirementInfo item(int id, double weight, {int kp = 1, int module = 1}) =>
       path: '科目$module → 目录 → 考点$kp',
     );
 void main() {
+  test('weighted ceilings bound repeats and still fill every slot', () {
+    for (var seed = 0; seed < 100; seed++) {
+      final plan = planRequirementTargets(
+        requirements: [item(1, 1, kp: 1), item(2, 2, kp: 2), item(3, 7, kp: 3)],
+        distribution: {},
+        totalQuestions: 10,
+        random: Random(seed),
+      );
+      final counts = {for (final t in plan) t.syllabusItem!.id: t.count};
+      expect(counts.values.fold<int>(0, (a, b) => a + b), 10);
+      expect(counts[1] ?? 0, lessThanOrEqualTo(1));
+      expect(counts[2] ?? 0, lessThanOrEqualTo(2));
+      expect(counts[3] ?? 0, lessThanOrEqualTo(7));
+    }
+  });
+  test(
+    'tiny positive weights retain minimum one ceiling and zero excluded',
+    () {
+      final plan = planRequirementTargets(
+        requirements: [item(1, 1e-200), item(2, 1), item(3, 0)],
+        distribution: {},
+        totalQuestions: 3,
+        random: Random(1),
+      );
+      expect(plan.fold<int>(0, (sum, t) => sum + t.count), 3);
+      expect(
+        plan
+            .where((t) => t.syllabusItem!.id == 1)
+            .fold<int>(0, (sum, t) => sum + t.count),
+        lessThanOrEqualTo(1),
+      );
+      expect(plan.any((t) => t.syllabusItem!.id == 3), false);
+    },
+  );
+
   test('sampling uses individual requirement weights, never zero, with deterministic injected random', () {
     final plan = planRequirementTargets(
       requirements: [item(1, 3), item(2, 1), item(3, 0)],

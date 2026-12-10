@@ -28,6 +28,36 @@ class RecordingLLM implements LLMClient {
 }
 
 void main() {
+  test(
+    'paper numbering follows reordered outline branches across subjects',
+    () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = DriftGenerationRepository(db);
+      final exam = await repo.createExam('考纲顺序');
+      final forest = OutlineRepository(db, exam);
+      final requirements = RequirementRepository(db, exam);
+      final first = await forest.addBook('科目一');
+      final second = await forest.addBook('科目二');
+      final early = await forest.addNode(first.id, '目录甲', knowledge: false);
+      final late = await forest.addNode(first.id, '目录乙', knowledge: false);
+      final a = await forest.addNode(early.id, '甲', knowledge: true);
+      final b = await forest.addNode(late.id, '乙', knowledge: true);
+      final c = await forest.addNode(second.id, '丙', knowledge: true);
+      final aId = await requirements.add(a.entityId, '甲考点');
+      final bId = await requirements.add(b.entityId, '乙考点');
+      final cId = await requirements.add(c.entityId, '丙考点');
+      await forest.reorder(late.id, -1);
+      await repo.createGroup(exam, '固定选甲', 1, [a.entityId]);
+      final ids = await GenerationService(
+        repo: repo,
+        llm: RecordingLLM(),
+      ).generatePapers(examId: exam, title: '考纲顺序', totalQuestions: 3);
+      final paper = await repo.getPaperQuestions(ids.single);
+      expect(paper.map((question) => question.syllabusItemId), [bId, aId, cId]);
+    },
+  );
+
   test('generation sends only chosen requirement and complete moved path; copy/delete preserve links', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
@@ -58,8 +88,10 @@ void main() {
           title: 'paper',
           totalQuestions: 1,
           selectedRequirementIds: {wanted},
+          questionTypePoints: {kQuestionTypeSingle: 4},
         );
     final q = (await repo.getPaperQuestions(ids.single)).single;
+    expect(q.paperPoints, 4);
     expect(q.syllabusItemId, wanted);
     expect(q.knowledgePointId, topic.entityId);
     expect(q.chapterId, nested.entityId);
@@ -158,6 +190,7 @@ void main() {
       'ALTER TABLE questions DROP COLUMN syllabus_item_id',
     );
     await db.customStatement('ALTER TABLE syllabus_items DROP COLUMN weight');
+    await db.customStatement('ALTER TABLE paper_questions DROP COLUMN points');
     await db.customStatement('PRAGMA user_version = 9');
     await db.close();
     db = AppDatabase.forTesting(NativeDatabase(file));

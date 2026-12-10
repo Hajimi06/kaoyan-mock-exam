@@ -27,18 +27,32 @@ List<GenerationTarget> planRequirementTargets({
     if (candidates.isEmpty || n <= 0) return;
     final maxWeight = candidates.map((s) => s.weight).reduce(max);
     final sum = candidates.fold<double>(0, (v, s) => v + s.weight / maxWeight);
+    final limits = {
+      for (final item in candidates)
+        item.id: max(1, (n * (item.weight / maxWeight) / sum).ceil()),
+    };
     final counts = <int, int>{};
+    final available = List<RequirementInfo>.of(candidates);
     for (var i = 0; i < n; i++) {
-      var ticket = random.nextDouble() * sum;
-      var chosen = candidates.last;
-      for (final item in candidates) {
-        ticket -= item.weight / maxWeight;
+      final activeMax = available.map((s) => s.weight).reduce(max);
+      final activeSum = available.fold<double>(
+        0,
+        (v, s) => v + s.weight / activeMax,
+      );
+      var ticket = random.nextDouble() * activeSum;
+      var chosen = available.last;
+      for (final item in available) {
+        ticket -= item.weight / activeMax;
         if (ticket < 0) {
           chosen = item;
           break;
         }
       }
-      counts.update(chosen.id, (v) => v + 1, ifAbsent: () => 1);
+      final count = (counts[chosen.id] ?? 0) + 1;
+      counts[chosen.id] = count;
+      if (count >= limits[chosen.id]!) {
+        available.removeWhere((s) => s.id == chosen.id);
+      }
     }
     for (final item in candidates) {
       final count = counts[item.id] ?? 0;

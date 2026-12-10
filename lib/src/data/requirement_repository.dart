@@ -19,6 +19,17 @@ class RequirementRepository {
   Future<List<RequirementInfo>> load() async {
     final forest = await OutlineRepository(db, examId).load();
     final byId = {for (final n in forest) n.id: n};
+    final children = <int?, List<OutlineNode>>{};
+    for (final node in forest) {
+      children.putIfAbsent(node.parentId, () => []).add(node);
+    }
+    final pending = [...?children[null]?.reversed];
+    final outlineOrder = <int, int>{};
+    while (pending.isNotEmpty) {
+      final node = pending.removeLast();
+      if (node.knowledge) outlineOrder[node.entityId] = outlineOrder.length;
+      pending.addAll(children[node.id]?.reversed ?? const <OutlineNode>[]);
+    }
     final paths = <int, String>{};
     for (final point in forest.where((n) => n.knowledge)) {
       var node = point;
@@ -69,6 +80,7 @@ class RequirementRepository {
         chapterId: c.id,
         knowledgePointName: k.name,
         path: paths[k.id] ?? '${m.name} → ${k.name}',
+        outlineOrder: outlineOrder[k.id],
       );
     }).toList();
   }
@@ -133,6 +145,12 @@ class RequirementRepository {
     (s) => s.id == id,
     orElse: () => throw StateError('要求不属于当前配置'),
   );
+  Future<void> updateMastery(int id, String value) => db.transaction(() async {
+    await _item(id);
+    await (db.update(db.syllabusItems)..where((s) => s.id.equals(id))).write(
+      SyllabusItemsCompanion(requirement: Value(value)),
+    );
+  });
   Future<void> delete(int id) => db.transaction(() async {
     final item = await _item(id);
     final forest = OutlineRepository(db, examId);

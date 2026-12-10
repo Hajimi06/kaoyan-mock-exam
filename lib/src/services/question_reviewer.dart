@@ -22,9 +22,11 @@ class QuestionReviewer {
     required String knowledgePointName,
     required String syllabusText,
     Uint8List? image,
+    int? answerPoints,
   }) async {
     final prompt =
-        '知识点：$knowledgePointName\n考纲：$syllabusText\n题目：${jsonEncode(q.toJson())}';
+        '知识点：$knowledgePointName\n考纲：$syllabusText\n题目：${jsonEncode(q.toJson())}'
+        '${answerPoints == null ? '' : '\n本题满分：$answerPoints 分。请检查小问和作答量是否与满分匹配，解析是否列出可执行的评分点、给分条件，以及各评分点分值合计是否等于满分。'}';
     final String raw;
     if (image != null) {
       if (llm is! VisionLLMClient || !(llm as VisionLLMClient).supportsVision) {

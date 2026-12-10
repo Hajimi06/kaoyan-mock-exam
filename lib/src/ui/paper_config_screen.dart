@@ -11,6 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/models.dart';
 import '../services/generation_service.dart';
+import '../services/generation_control.dart';
+import '../services/question_difficulty.dart';
+import '../services/app_log.dart';
 import '../services/llm_client.dart';
 import 'practice_screen.dart';
 import 'providers.dart';
@@ -34,19 +37,40 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
   Set<int> _selected = {};
   List<RequirementInfo>? _requirements;
   final _parallelCtrl = TextEditingController(text: '1');
-  final _totalCtrl = TextEditingController(text: '40');
+  final _difficultyCtrls = {
+    for (final entry in defaultDifficultyRatio.entries)
+      entry.key: TextEditingController(text: '${entry.value}'),
+  };
+  Map<QuestionDifficulty, int> get _difficultyRatio => {
+    for (final entry in _difficultyCtrls.entries)
+      entry.key: int.tryParse(entry.value.text.trim()) ?? -1,
+  };
+  final _pointCtrls = {
+    for (final entry in defaultQuestionPoints.entries)
+      if (entry.key != kQuestionTypeAnswer)
+        entry.key: TextEditingController(text: '${entry.value}'),
+  };
+  final _answerPointInputs = <int, String>{};
   final _typeCtrls = {
     for (final type in kQuestionTypes)
       type: TextEditingController(
         text: type == kQuestionTypeSingle ? '40' : '0',
       ),
   };
-  bool _typesEdited = false;
+  int? get _total {
+    final counts = _typeCounts.values;
+    return counts.any((count) => count < 0 || count > 1000)
+        ? null
+        : counts.fold<int>(0, (sum, count) => sum + count);
+  }
+
   bool _dedup = true;
   bool _withFigures = false;
   RangeValues _figureRange = const RangeValues(10, 25);
   bool _loading = true;
   bool _generating = false;
+  GenerationControl? _generationControl;
+  GenerationProgress? _generationProgress;
   ExamConfig? _exam;
   String? _error;
 
@@ -70,8 +94,8 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
     if (!mounted) return;
     setState(() {
       _exam = exam;
-      if (groups.isEmpty && exam.distribution.isNotEmpty) {
-        _totalCtrl.text = exam.distribution.values
+      if (_loading && exam.distribution.isNotEmpty) {
+        _typeCtrls[kQuestionTypeSingle]!.text = exam.distribution.values
             .fold<int>(0, (sum, n) => sum + n)
             .toString();
       }
@@ -136,14 +160,13 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
   Future<void> _generate() async {
     if (_generating) return;
     final parallel = int.tryParse(_parallelCtrl.text);
-    final total = int.tryParse(_totalCtrl.text);
-    if (parallel == null ||
-        parallel < 1 ||
-        parallel > 20 ||
-        total == null ||
-        total < 1 ||
-        total > 1000) {
-      setState(() => _error = '平行卷数量应为 1–20；总题数应为 1–1000 的整数。');
+    final total = _total;
+    if (parallel == null || parallel < 1 || parallel > 20) {
+      setState(() => _error = '平行卷数量应为 1–20。');
+      return;
+    }
+    if (total == null || total < 1 || total > 1000) {
+      setState(() => _error = _typeError);
       return;
     }
     setState(() => _error = null);
@@ -159,22 +182,46 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
     final selected = Set<int>.of(_selected);
     final dedup = _dedup;
     final expected = _targets.fold<int>(0, (sum, target) => sum + target.count);
+    if (expected != total) {
+      setState(() => _error = '当前考纲范围和固定合并组只能分配 $expected 题，请调整范围、合并组或题型题数。');
+      return;
+    }
     final typeCounts = _typeCounts;
+    final difficultyRatio = _difficultyRatio;
+    if (!validDifficultyRatio(difficultyRatio)) {
+      setState(() => _error = '难度比例须为 0–1000 的整数，且至少一档大于 0');
+      return;
+    }
     final figureOptions = FigureOptions(
       enabled: _withFigures,
       minPercent: _figureRange.start.round(),
       maxPercent: _figureRange.end.round(),
     );
-    final typeError = _typeError(expected);
+    final typeError = _pointsError;
+    final typePoints = _typePoints;
+    final answerPoints = _answerPoints;
     if (typeError != null) {
       setState(() => _error = typeError);
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _generating = true);
+    final control = GenerationControl();
+    setState(() {
+      _generating = true;
+      _generationControl = control;
+      _generationProgress = (
+        generated: 0,
+        processed: 0,
+        total: expected * parallel,
+        paper: 1,
+        papers: parallel,
+      );
+    });
     final repo = ref.read(repoProvider);
 
     final examId = ref.read(currentExamProvider);
+    final generationTime = Stopwatch()..start();
+    AppLog.record(AppLogEvent.generationStarted, expected: expected * parallel);
     try {
       final clients = await _loadLlm();
       final service = GenerationService(
@@ -192,14 +239,46 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
         selectedKnowledgePointIds: _requirements == null ? selected : null,
         selectedRequirementIds: _requirements == null ? null : selected,
         totalQuestions: total,
+        subjectDistribution: const {},
         questionTypeCounts: typeCounts,
+        questionTypePoints: typePoints,
+        answerQuestionPoints: answerPoints,
+        difficultyRatio: difficultyRatio,
         figureOptions: figureOptions,
+        control: control,
+        onProgress: (progress) {
+          if (mounted) setState(() => _generationProgress = progress);
+        },
       );
-      if (!mounted) return;
+      if (mounted) setState(() => _generationControl = null);
       final counts = <int, int>{};
       for (final id in ids) {
         counts[id] = (await repo.getPaperQuestions(id)).length;
       }
+      final generated = counts.values.fold<int>(0, (sum, count) => sum + count);
+      if (control.isCancelled) {
+        AppLog.record(
+          AppLogEvent.generationCancelled,
+          count: generated,
+          expected: expected * parallel,
+          durationMs: generationTime.elapsedMilliseconds,
+        );
+        if (mounted) {
+          _toast(generated == 0 ? '已取消生成' : '已取消生成，$generated 道已保存题可在「我的试卷」查看');
+        }
+        return;
+      }
+      AppLog.record(
+        AppLogEvent.generationFinished,
+        level: generated == 0
+            ? AppLogLevel.error
+            : generated < expected * parallel
+            ? AppLogLevel.warning
+            : AppLogLevel.info,
+        count: generated,
+        expected: expected * parallel,
+        durationMs: generationTime.elapsedMilliseconds,
+      );
       if (!mounted) return;
       if (counts.values.every((count) => count == 0)) {
         _toast('生成失败：没有产出题目');
@@ -244,10 +323,23 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
           figureOptions.enabled ? service.figureResults : null,
         );
       }
-    } catch (e) {
+    } catch (e, stack) {
+      AppLog.record(
+        AppLogEvent.generationFinished,
+        level: AppLogLevel.error,
+        error: e,
+        stack: stack,
+        durationMs: generationTime.elapsedMilliseconds,
+      );
       if (mounted) _toast('生成失败：$e');
     } finally {
-      if (mounted) setState(() => _generating = false);
+      if (mounted) {
+        setState(() {
+          _generating = false;
+          _generationControl = null;
+          _generationProgress = null;
+        });
+      }
     }
   }
 
@@ -406,9 +498,13 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
 
   @override
   void dispose() {
+    _generationControl?.cancel();
     _parallelCtrl.dispose();
-    _totalCtrl.dispose();
-    for (final controller in _typeCtrls.values) {
+    for (final controller in [
+      ..._typeCtrls.values,
+      ..._pointCtrls.values,
+      ..._difficultyCtrls.values,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -421,11 +517,14 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
         : null;
   }
 
-  List<GenerationTarget> get _targets => _requirements != null
+  List<GenerationTarget> get _targets =>
+      (_total ?? 0) > 1000 || (_total ?? 0) <= 0
+      ? const []
+      : _requirements != null
       ? planRequirementTargets(
           requirements: _requirements!,
-          distribution: _exam?.distribution ?? {},
-          totalQuestions: int.tryParse(_totalCtrl.text) ?? 0,
+          distribution: const {},
+          totalQuestions: _total ?? 0,
           selectedRequirementIds: _selected,
           groups: _groups,
           random: Random(0),
@@ -436,8 +535,8 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
             for (final m in _modules)
               m.id: [for (final c in _chaptersOf(m.id)) ..._kpsOf(c.id)],
           },
-          distribution: _exam?.distribution ?? {},
-          totalQuestions: int.tryParse(_totalCtrl.text) ?? 0,
+          distribution: const {},
+          totalQuestions: _total ?? 0,
           selectedKpIds: _selected,
           groups: _groups,
         );
@@ -449,17 +548,17 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
     });
     final targets = _targets;
     final planned = targets.fold<int>(0, (sum, t) => sum + t.count);
-    if (!_typesEdited) {
-      _typeCtrls[kQuestionTypeSingle]!.text = '$planned';
-    }
+    final control = _generationControl;
     return StudyPage(
       title: '生成模拟卷',
       aside: _loading ? null : _buildPreview(planned, targets),
-      bottomAction: StudyButton(
-        label: _generating ? '正在生成与审核…' : '生成模拟卷',
-        busy: _generating,
-        onPressed: _loading || planned <= 0 ? null : _generate,
-      ),
+      bottomAction: control != null
+          ? _buildGenerationControls(control, _generationProgress!)
+          : StudyButton(
+              label: _generating ? '正在读取生成结果…' : '生成模拟卷',
+              busy: _generating,
+              onPressed: _loading || planned <= 0 ? null : _generate,
+            ),
       children: [
         StudyHeader(
           eyebrow: '生成 · ${_exam?.name ?? '正在读取配置'}',
@@ -474,16 +573,13 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_generating) ...[
-                  const StudyNotice(text: '正在逐题生成与审核，请保持此页面打开。耗时取决于题量和模型服务。'),
-                  const SizedBox(height: 16),
-                ],
                 if (_error != null) ...[
                   StudyNotice(text: _error!, tone: StudyTone.danger),
                   const SizedBox(height: 16),
                 ],
                 StudySection(title: '基本设置', child: _buildOptions()),
-                StudySection(title: '题型与题数', child: _buildTypes(planned)),
+                StudySection(title: '题型与题数', child: _buildTypes()),
+                StudySection(title: '难度分布', child: _buildDifficulty()),
                 StudySection(title: '考纲要求范围', child: _buildKpSelection()),
                 _buildAdvancedSettings(planned),
               ],
@@ -492,6 +588,57 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
       ],
     );
   }
+
+  Widget _buildGenerationControls(
+    GenerationControl control,
+    GenerationProgress progress,
+  ) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('已生成 ${progress.generated} / ${progress.total} 题'),
+      const SizedBox(height: 6),
+      LinearProgressIndicator(value: progress.generated / progress.total),
+      const SizedBox(height: 6),
+      Text(
+        [
+          if (progress.papers > 1) '第 ${progress.paper} / ${progress.papers} 套',
+          if (progress.processed > progress.generated)
+            '未生成 ${progress.processed - progress.generated} 题',
+          if (control.isCancelled)
+            '正在取消，等待当前请求结束'
+          else if (control.isPaused)
+            '已暂停后续请求'
+          else
+            '正在生成与审核',
+        ].join(' · '),
+      ),
+      Wrap(
+        spacing: 8,
+        alignment: WrapAlignment.end,
+        children: [
+          OutlinedButton(
+            onPressed: control.isCancelled
+                ? null
+                : () => setState(() {
+                    if (control.isPaused) {
+                      control.resume();
+                    } else {
+                      control.pause();
+                    }
+                  }),
+            child: Text(control.isPaused ? '继续' : '暂停'),
+          ),
+          TextButton(
+            onPressed: control.isCancelled
+                ? null
+                : () => setState(control.cancel),
+            child: const Text('取消生成'),
+          ),
+        ],
+      ),
+    ],
+  );
 
   Widget _buildPreview(int planned, List<GenerationTarget> targets) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -518,11 +665,7 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
               StudySummaryLine(label: entry.key, value: '${entry.value} 题'),
             StudySummaryLine(label: '平行卷', value: '${_parallelCtrl.text} 份'),
             Text(
-              _groups.isNotEmpty
-                  ? '固定合并组优先'
-                  : (_exam?.distribution.isNotEmpty ?? false)
-                  ? '按固定结构分配'
-                  : '按考纲要求权重抽取',
+              _groups.isNotEmpty ? '固定合并组优先' : '按考纲要求权重抽取',
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -548,16 +691,108 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
     for (final entry in _typeCtrls.entries)
       entry.key: int.tryParse(entry.value.text) ?? -1,
   };
-  String? _typeError(int planned) {
-    final values = _typeCounts.values;
-    if (values.any((v) => v < 0 || v > 1000)) return '各题型题数应为 0–1000 的整数';
-    final sum = values.fold<int>(0, (a, b) => a + b);
-    return sum == planned && planned > 0
-        ? null
-        : '题型合计 $sum 题，须等于计划题数 $planned 题';
+  String? get _typeError {
+    final total = _total;
+    if (total == null) return '各题型题数应为 0–1000 的整数';
+    return total >= 1 && total <= 1000 ? null : '每份试卷总题数须为 1–1000 题';
   }
 
-  Widget _buildTypes(int planned) => StudyPanel(
+  Map<String, int> get _typePoints => {
+    for (final entry in _pointCtrls.entries)
+      entry.key: int.tryParse(entry.value.text.trim()) ?? 0,
+  };
+
+  int get _answerCount {
+    final count = _typeCounts[kQuestionTypeAnswer]!;
+    return count >= 0 && count <= 1000 ? count : 0;
+  }
+
+  String _answerPointText(int index) =>
+      _answerPointInputs[index] ??
+      '${defaultQuestionPoints[kQuestionTypeAnswer]}';
+
+  List<int> get _answerPoints => [
+    for (var index = 1; index <= _answerCount; index++)
+      int.tryParse(_answerPointText(index).trim()) ?? 0,
+  ];
+
+  String? get _pointsError {
+    if (!_typePoints.values.every(validQuestionPoints)) {
+      return '每题分值须为 1–1000 的整数';
+    }
+    final invalid = _answerPoints.indexWhere(
+      (points) => !validQuestionPoints(points),
+    );
+    return invalid < 0 ? null : '第 ${invalid + 1} 道解答题分值须为 1–1000 的整数';
+  }
+
+  int? get _totalPoints {
+    if (_typeError != null || _pointsError != null) return null;
+    final counts = _typeCounts;
+    final typePoints = _typePoints.entries.fold<int>(
+      0,
+      (sum, entry) => sum + counts[entry.key]! * entry.value,
+    );
+    return _answerPoints.fold<int>(typePoints, (sum, points) => sum + points);
+  }
+
+  Widget _buildDifficulty() {
+    final ratio = _difficultyRatio;
+    final valid = validDifficultyRatio(ratio);
+    final total = _total ?? 0;
+    final counts = <QuestionDifficulty, int>{
+      for (final difficulty in QuestionDifficulty.values) difficulty: 0,
+    };
+    if (valid && total > 0 && total <= 1000) {
+      for (final difficulty in planQuestionDifficulties(ratio, total)) {
+        counts.update(difficulty, (count) => count + 1);
+      }
+    }
+    return StudyPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('设置每份卷的相对比例。填 0 表示不生成该难度。'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              for (final entry in _difficultyCtrls.entries)
+                SizedBox(
+                  width: 112,
+                  child: StudyField(
+                    controller: entry.value,
+                    enabled: !_generating,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: '${entry.key.label}比例',
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+            ],
+          ),
+          if (!valid)
+            const StudyNotice(
+              text: '请输入 0–1000 的整数，至少一档大于 0。',
+              tone: StudyTone.warning,
+            )
+          else if (total > 0 && total <= 1000)
+            Text(
+              QuestionDifficulty.values
+                  .map(
+                    (difficulty) =>
+                        '${difficulty.label} ${counts[difficulty]} 题',
+                  )
+                  .join(' · '),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTypes() => StudyPanel(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -575,12 +810,68 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
                   enabled: !_generating,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(labelText: '$type题数'),
-                  onChanged: (_) => setState(() => _typesEdited = true),
+                  onChanged: (_) => setState(() {}),
                 ),
               ),
           ],
         ),
-        if (_typeError(planned) case final String error)
+        if (_total case final int total)
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              Text('每份试卷共 $total 题'),
+              if (_totalPoints case final int points)
+                Text('总分 $points 分', key: const ValueKey('paper-total-points')),
+            ],
+          ),
+        if (_typeError case final String error)
+          StudyNotice(text: error, tone: StudyTone.warning),
+        const SizedBox(height: 12),
+        const Text('每题分值'),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            for (final entry in _pointCtrls.entries)
+              SizedBox(
+                width: 150,
+                child: StudyField(
+                  controller: entry.value,
+                  enabled: !_generating,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: '${entry.key}每题分值'),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+          ],
+        ),
+        if (_answerCount > 0) ...[
+          const SizedBox(height: 16),
+          const Text('解答题逐题分值'),
+          const Text('模型按每道题填写的满分出题并编写解析。'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              for (var index = 1; index <= _answerCount; index++)
+                SizedBox(
+                  width: 150,
+                  child: TextFormField(
+                    key: ValueKey('answer-points-$index'),
+                    initialValue: _answerPointText(index),
+                    enabled: !_generating,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: '第 $index 道解答题分值'),
+                    onChanged: (value) =>
+                        setState(() => _answerPointInputs[index] = value),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (_pointsError case final String error)
           StudyNotice(text: error, tone: StudyTone.warning),
         const Text('选择题自动判分；填空与解答题对照参考答案自评。'),
       ],
@@ -648,19 +939,6 @@ class _PaperConfigScreenState extends ConsumerState<PaperConfigScreen> {
   Widget _buildOptions() => StudyPanel(
     child: Column(
       children: [
-        StudyField(
-          controller: _totalCtrl,
-          enabled:
-              !_generating &&
-              (_groups.isNotEmpty || (_exam?.distribution.isEmpty ?? true)),
-          keyboardType: TextInputType.number,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            labelText: '每份试卷题数',
-            helperText: '固定结构且无合并组时，采用配置内题量',
-            errorText: _numberError(_totalCtrl.text, 1000),
-          ),
-        ),
         StudyField(
           controller: _parallelCtrl,
           enabled: !_generating,

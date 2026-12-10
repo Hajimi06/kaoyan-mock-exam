@@ -91,6 +91,7 @@ class PaperQuestions extends Table {
   IntColumn get paperId => integer().references(Papers, #id)();
   IntColumn get questionId => integer().references(Questions, #id)();
   IntColumn get orderIndex => integer()();
+  IntColumn get points => integer().nullable()();
 }
 
 class Attempts extends Table {
@@ -146,7 +147,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e) : super();
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -156,6 +157,9 @@ class AppDatabase extends _$AppDatabase {
       await _knowledgeLinks();
       await _createOutline();
       await _requirementIndex();
+      await _createPaperArchives();
+      await _createQuestionExamSources();
+      await _createAppLogs();
     },
     onUpgrade: (m, from, to) async {
       if (from < 12) await _createSources();
@@ -202,8 +206,47 @@ class AppDatabase extends _$AppDatabase {
         await _requirementIndex();
       }
       if (from < 13) await _knowledgeLinks();
+      if (from < 14) await m.addColumn(paperQuestions, paperQuestions.points);
+      if (from < 15) await _createPaperArchives();
+      if (from < 16) {
+        await _createQuestionExamSources();
+      } else if (from == 16) {
+        await transaction(() async {
+          await customStatement(
+            'ALTER TABLE question_exam_sources RENAME TO question_exam_sources_v16',
+          );
+          await _createQuestionExamSources();
+          await customStatement(
+            'INSERT INTO question_exam_sources(question_id, exam_code, year, question_number) '
+            'SELECT question_id, exam_code, year, question_number FROM question_exam_sources_v16',
+          );
+          await customStatement('DROP TABLE question_exam_sources_v16');
+        });
+      }
+      if (from < 18) await _createAppLogs();
     },
   );
+  Future<void> _createAppLogs() => customStatement(
+    'CREATE TABLE IF NOT EXISTS app_logs ('
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp_ms INTEGER NOT NULL, '
+    'level TEXT NOT NULL, event TEXT NOT NULL, details_json TEXT NOT NULL)',
+  );
+  Future<void> _createQuestionExamSources() => customStatement(
+    'CREATE TABLE IF NOT EXISTS question_exam_sources ('
+    'question_id INTEGER PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE, '
+    'exam_code TEXT, year INTEGER, question_number INTEGER)',
+  );
+  Future<void> _createPaperArchives() async {
+    await customStatement(
+      'CREATE TABLE IF NOT EXISTS paper_archives ('
+      'id INTEGER PRIMARY KEY AUTOINCREMENT, exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE, '
+      'title TEXT NOT NULL, mode TEXT NOT NULL, created_at INTEGER NOT NULL, '
+      'score INTEGER NOT NULL, max_points INTEGER NOT NULL, questions_json TEXT NOT NULL)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS paper_archive_exam ON paper_archives(exam_id, id DESC)',
+    );
+  }
   Future<void> _knowledgeLinks() async {
     await customStatement(
       'CREATE TABLE IF NOT EXISTS question_knowledge_points(question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE, knowledge_point_id INTEGER NOT NULL REFERENCES knowledge_points(id) ON DELETE CASCADE, PRIMARY KEY(question_id,knowledge_point_id))',

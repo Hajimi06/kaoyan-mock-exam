@@ -398,11 +398,51 @@ class _OutlineForestViewState extends State<OutlineForestView> {
                         ? '科目 · ${points.length} 个考点 · 真题 $count 道'
                         : '${node.knowledge ? '考点' : '目录'}${_query.isEmpty ? ' · 第 ${depth + 1} 级' : ''}${node.knowledge ? ' · 真题 ${widget.questionCounts[node.entityId] ?? 0} 道' : ''}',
                   ),
-                  if (node.knowledge)
-                    Text(
-                      item == null
-                          ? '尚未设置考纲要求'
-                          : '[${item.requirement}] · 权重 ${item.weight.toStringAsPrecision(4)}${item.weight == 0 ? ' · 不参与抽取' : ''}',
+                  if (node.knowledge && item == null) const Text('尚未设置考纲要求'),
+                  if (item != null)
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (widget.editable)
+                          PopupMenuButton<String>(
+                            tooltip: '选择掌握程度',
+                            enabled: !_busy,
+                            initialValue: item.requirement,
+                            onSelected: (value) async {
+                              if (value == item.requirement) return;
+                              await _run(
+                                () => RequirementRepository(
+                                  widget.repository.db,
+                                  widget.repository.examId,
+                                ).updateMastery(item.id, value),
+                              );
+                            },
+                            itemBuilder: (_) => [
+                              for (final level in masteryOptions(
+                                item.requirement,
+                              ))
+                                PopupMenuItem(value: level, child: Text(level)),
+                            ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    item.requirement,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const Icon(Icons.arrow_drop_down, size: 20),
+                              ],
+                            ),
+                          )
+                        else
+                          Text('[${item.requirement}]'),
+                        Text(
+                          '权重 ${item.weight.toStringAsPrecision(4)}${item.weight == 0 ? ' · 不参与抽取' : ''}',
+                        ),
+                      ],
                     ),
                 ],
               ),

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'app_log.dart';
+
 class LLMException implements Exception {
   final String message;
   LLMException(this.message);
@@ -66,34 +68,54 @@ class OpenAICompatibleClient implements VisionLLMClient {
   }
 
   Future<String> _request(String systemPrompt, dynamic userContent) async {
-    final resp = await _http
-        .post(
-          Uri.parse(
-            '${endpoint.replaceAll(RegExp(r'/+$'), '')}/chat/completions',
-          ),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $apiKey',
-          },
-          body: jsonEncode({
-            'model': model,
-            'messages': [
-              {'role': 'system', 'content': systemPrompt},
-              {'role': 'user', 'content': userContent},
-            ],
-            'response_format': {'type': 'json_object'},
-            'temperature': .7,
-          }),
-        )
-        .timeout(requestTimeout);
-    if (resp.statusCode != 200) {
-      throw LLMException('API ${resp.statusCode}: ${resp.body}');
+    final timer = Stopwatch()..start();
+    int? status;
+    Object? failure;
+    StackTrace? trace;
+    try {
+      final resp = await _http
+          .post(
+            Uri.parse(
+              '${endpoint.replaceAll(RegExp(r'/+$'), '')}/chat/completions',
+            ),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $apiKey',
+            },
+            body: jsonEncode({
+              'model': model,
+              'messages': [
+                {'role': 'system', 'content': systemPrompt},
+                {'role': 'user', 'content': userContent},
+              ],
+              'response_format': {'type': 'json_object'},
+              'temperature': .7,
+            }),
+          )
+          .timeout(requestTimeout);
+      status = resp.statusCode;
+      if (status != 200) {
+        throw LLMException('API ${resp.statusCode}: ${resp.body}');
+      }
+      final body =
+          jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+      final choices = body['choices'] as List;
+      if (choices.isEmpty) throw LLMException('无 choices');
+      return (choices.first as Map<String, dynamic>)['message']['content']
+          as String;
+    } catch (error, stack) {
+      failure = error;
+      trace = stack;
+      rethrow;
+    } finally {
+      AppLog.record(
+        AppLogEvent.modelRequest,
+        level: failure == null ? AppLogLevel.info : AppLogLevel.error,
+        error: failure,
+        stack: trace,
+        durationMs: timer.elapsedMilliseconds,
+        statusCode: status,
+      );
     }
-    final body =
-        jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
-    final choices = body['choices'] as List;
-    if (choices.isEmpty) throw LLMException('无 choices');
-    return (choices.first as Map<String, dynamic>)['message']['content']
-        as String;
   }
 }

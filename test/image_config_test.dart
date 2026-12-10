@@ -26,6 +26,7 @@ void main() {
             db.execute(
               'CREATE TABLE questions (id INTEGER PRIMARY KEY, knowledge_point_id INTEGER)',
             );
+            db.execute('CREATE TABLE paper_questions (id INTEGER PRIMARY KEY)');
             db.execute('PRAGMA user_version = 7');
           },
         ),

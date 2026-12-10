@@ -1,6 +1,11 @@
 import '../models/models.dart';
 
-String questionTypeSchema(String type) {
+String answerPointsGuidance(int points) =>
+    '本题满分：$points 分。按满分设计小问数量、推理步骤和作答量。'
+    '在 explanation 中给出关键解题步骤，逐项标明评分点、对应分值和给分条件，'
+    '各评分点分值合计须等于本题满分。';
+
+String questionTypeSchema(String type, {String difficulty = 'medium'}) {
   final answer = switch (type) {
     kQuestionTypeSingle => '"options":["A","B","C","D"],"answer":0',
     kQuestionTypeMultiple => '"options":["A","B","C","D"],"answer":[0,2]',
@@ -8,7 +13,7 @@ String questionTypeSchema(String type) {
   };
   return '本次只生成 1 道$type题。若前文模板与此要求冲突，以本段为准。'
       '严格输出 JSON：{"type":"$type","stem":"题干",$answer,'
-      '"explanation":"完整解析","difficulty":"medium"}。'
+      '"explanation":"完整解析","difficulty":"$difficulty"}。'
       '${type == kQuestionTypeSingle
           ? 'answer 为唯一正确选项下标（0–3）。'
           : type == kQuestionTypeMultiple
