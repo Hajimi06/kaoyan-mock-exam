@@ -54,10 +54,6 @@ app.*.map.json
 .venv-wallpaper/
 /output/wallpaper-3000562427/
 
-/assets/scenery/city-day.webp
-/assets/scenery/city-day-still.png
 
-/assets/scenery/city-night.webp
-/assets/scenery/city-night-still.png
 
 .tool-profile/
