@@ -28,6 +28,34 @@ class RecordingLLM implements LLMClient {
 }
 
 void main() {
+  test('reset sets every requirement in the current configuration to one', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = DriftGenerationRepository(db);
+
+    Future<RequirementRepository> seed(String name) async {
+      final exam = await repo.createExam(name);
+      final forest = OutlineRepository(db, exam);
+      final requirements = RequirementRepository(db, exam);
+      for (final weight in [0.0, 4.5]) {
+        final root = await forest.addBook('科目 $weight');
+        final point = await forest.addNode(
+          root.id,
+          '考点 $weight',
+          knowledge: true,
+        );
+        await requirements.add(point.entityId, '要求 $weight', weight: weight);
+      }
+      return requirements;
+    }
+
+    final current = await seed('当前配置');
+    final other = await seed('另一套配置');
+    await current.resetWeights();
+    expect((await current.load()).map((item) => item.weight), [1, 1]);
+    expect((await other.load()).map((item) => item.weight), [0, 4.5]);
+  });
+
   test(
     'paper numbering follows reordered outline branches across subjects',
     () async {

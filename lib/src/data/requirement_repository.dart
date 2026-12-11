@@ -234,4 +234,19 @@ class RequirementRepository {
           .write(SyllabusItemsCompanion(weight: Value(weight)));
     }
   });
+
+  Future<void> resetWeights() async {
+    await db.customUpdate(
+      '''UPDATE syllabus_items SET weight = 1
+      WHERE knowledge_point_id IN (
+        SELECT k.id
+        FROM knowledge_points k
+        JOIN chapters c ON c.id = k.chapter_id
+        JOIN modules m ON m.id = c.module_id
+        WHERE m.exam_id = ?
+      )''',
+      variables: [Variable(examId)],
+      updates: {db.syllabusItems},
+    );
+  }
 }

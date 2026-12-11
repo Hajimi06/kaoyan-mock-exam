@@ -217,6 +217,25 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
     }
   }
 
+  Future<void> _resetWeights() async {
+    final source = ref.read(repoProvider);
+    if (source is! DriftGenerationRepository) return;
+    final examId = ref.read(currentExamProvider);
+    final confirmed = await _confirm(
+      '重置权重',
+      '将当前配置所有考纲要求的权重设为 1，覆盖现有权重。',
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await RequirementRepository(source.db, examId).resetWeights();
+      if (!mounted) return;
+      await _load();
+      _toast('当前配置的考纲要求权重已全部设为 1');
+    } catch (_) {
+      _toast('重置权重失败，请重试');
+    }
+  }
+
   Future<void> _editKp(KnowledgePointInfo kp) async {
     final nameCtrl = TextEditingController(text: kp.name);
     final ok = await showDialog<bool>(
@@ -379,12 +398,18 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
             label: const Text('参考资料'),
             onPressed: _importMaterials,
           ),
-          if (ref.read(repoProvider) is DriftGenerationRepository)
+          if (ref.read(repoProvider) is DriftGenerationRepository) ...[
             TextButton.icon(
               onPressed: _useFrequency,
               icon: const Icon(Icons.balance),
               label: const Text('按真题频率更新权重'),
             ),
+            TextButton.icon(
+              onPressed: _resetWeights,
+              icon: const Icon(Icons.restart_alt),
+              label: const Text('重置权重'),
+            ),
+          ],
           TextButton.icon(
             icon: Icon(_expandAll ? Icons.unfold_less : Icons.unfold_more),
             label: Text(_expandAll ? '收起全部' : '展开全部'),
