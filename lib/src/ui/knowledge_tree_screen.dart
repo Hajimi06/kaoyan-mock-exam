@@ -12,6 +12,7 @@ import '../services/llm_client.dart';
 import 'providers.dart';
 import 'word_material_dialog.dart';
 import 'syllabus_import_dialog.dart';
+import 'syllabus_import_guide.dart';
 import '../design_system/design_system.dart';
 
 class KnowledgeTreeScreen extends ConsumerStatefulWidget {
@@ -87,6 +88,11 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
   Future<OpenAICompatibleClient> _loadLlm() async {
     final repo = ref.read(repoProvider);
     final c = await repo.getApiConfig();
+    if (c.apiKey.trim().isEmpty ||
+        c.endpoint.trim().isEmpty ||
+        c.model.trim().isEmpty) {
+      throw const FormatException('请先在全局设置中配置大模型。');
+    }
     return OpenAICompatibleClient(
       endpoint: c.endpoint,
       apiKey: c.apiKey,
@@ -116,11 +122,14 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
         context: context,
         barrierDismissible: false,
         builder: (_) => SyllabusImportDialog(
-          onImport: (text, progress, batchProgress) async {
-            final llm = await _loadLlm();
+          onImport: (mode, text, progress, batchProgress) async {
+            final llm = mode == SyllabusImportMode.model
+                ? await _loadLlm()
+                : null;
             await KnowledgeTreeBuilder(llm: llm, repo: repo).build(
               examId: examId,
               syllabusText: text,
+              mode: mode,
               onProgress: progress,
               onBatchProgress: batchProgress,
             );
@@ -130,7 +139,7 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
       if (imported != true || !mounted) return;
       try {
         await _load();
-        _toast('知识点树生成完成');
+        _toast('大纲已导入');
       } catch (_) {
         _toast('知识点树已保存，页面刷新失败，请重新打开知识体系');
       }
@@ -358,6 +367,10 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
             label: '导入大纲文本',
             onPressed: _importingSyllabus ? null : _importSyllabus,
           ),
+          TextButton(
+            onPressed: () => SyllabusImportGuide.open(context),
+            child: const Text('查看导入教程'),
+          ),
           OutlinedButton.icon(
             icon: const Icon(Icons.library_add_outlined),
             label: const Text('参考资料'),
@@ -392,7 +405,7 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
       else if (_modules.isEmpty)
         const StudyStateView(
           title: '从一份大纲开始',
-          description: '粘贴大纲文本，由模型整理知识点树，再逐项核对和调整。',
+          description: '选择固定格式文本、JSON 或大模型识别来导入大纲。',
           icon: Icons.account_tree_outlined,
         )
       else

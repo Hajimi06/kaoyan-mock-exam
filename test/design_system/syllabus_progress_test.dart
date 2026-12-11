@@ -10,6 +10,7 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     Future<void> Function(
+      SyllabusImportMode,
       String,
       ValueChanged<KnowledgeImportStage>,
       void Function(int, int),
@@ -43,7 +44,7 @@ void main() {
       final pending = Completer<void>();
       var calls = 0;
       late ValueChanged<KnowledgeImportStage> report;
-      await open(tester, (text, progress, batches) async {
+      await open(tester, (mode, text, progress, batches) async {
         calls++;
         report = progress;
         progress(KnowledgeImportStage.generating);
@@ -77,7 +78,7 @@ void main() {
   );
   testWidgets('failed import retains input and allows retry', (tester) async {
     var calls = 0;
-    await open(tester, (text, progress, batches) async {
+    await open(tester, (mode, text, progress, batches) async {
       expect(text, '考试大纲');
       if (++calls == 1) throw const FormatException('模型返回格式不正确');
     });
@@ -109,7 +110,7 @@ void main() {
           child: child!,
         ),
         home: SyllabusImportDialog(
-          onImport: (text, report, batches) async {
+          onImport: (mode, text, report, batches) async {
             report(KnowledgeImportStage.generating);
             await pending.future;
           },
@@ -128,7 +129,7 @@ void main() {
 
   testWidgets('batch progress displays completed batch count', (tester) async {
     final pending = Completer<void>();
-    await open(tester, (text, stage, batches) async {
+    await open(tester, (mode, text, stage, batches) async {
       batches(1, 3);
       stage(KnowledgeImportStage.generating);
       await pending.future;
