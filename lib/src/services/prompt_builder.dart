@@ -14,7 +14,11 @@ String buildPrompt({
     if (knowledgePointPath.isNotEmpty) '大纲路径：$knowledgePointPath',
   ];
   if (context.isNotEmpty && syllabus.isNotEmpty) {
-    context.add('本题选中的考纲要求（只围绕此条命题）：\n$syllabus');
+    context.add(
+      template.contains('{考纲内容}')
+          ? '考纲要求见下文，只围绕此条命题。'
+          : '本题选中的考纲要求（只围绕此条命题）：\n$syllabus',
+    );
   }
   final body = template
       .replaceAll('{考点名称}', knowledgePointName)

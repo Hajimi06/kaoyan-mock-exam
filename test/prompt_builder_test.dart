@@ -2,6 +2,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mock_exam/src/services/prompt_builder.dart';
 
 void main() {
+  test('考纲正文只出现一次，旧模板缺少槽位时仍补上正文', () {
+    for (final template in ['请出题：{考纲内容}', '请出题']) {
+      final prompt = buildPrompt(
+        template: template,
+        subjectName: '数据结构',
+        questionType: '单选',
+        structure: '',
+        syllabus: '由先序和中序还原二叉树',
+        examples: '',
+        materials: '',
+        knowledgePointName: '二叉树',
+        knowledgePointPath: '数据结构 → 二叉树',
+      );
+      expect('由先序和中序还原二叉树'.allMatches(prompt), hasLength(1));
+      expect(prompt, contains('只围绕此条命题'));
+      expect(prompt, contains('大纲路径：数据结构 → 二叉树'));
+    }
+  });
   test('槽位替换', () {
     const t = '{科目名}-{题型}-{组卷结构}-{考纲内容}-{真题样例}-{参考资料}';
     final r = buildPrompt(

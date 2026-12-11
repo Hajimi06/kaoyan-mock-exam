@@ -27,6 +27,15 @@ enum AppLogCategory {
   const AppLogCategory(this.label);
 }
 
+enum ModelRequestStage {
+  generation('生成'),
+  review('审核'),
+  revision('修改');
+
+  final String label;
+  const ModelRequestStage(this.label);
+}
+
 enum AppLogEvent {
   appStarted(AppLogCategory.app, '应用启动'),
   startupFailed(AppLogCategory.app, '启动失败'),
@@ -102,6 +111,10 @@ class AppLogStore {
     int? expected,
     int? durationMs,
     int? statusCode,
+    ModelRequestStage? modelStage,
+    int? inputTokens,
+    int? outputTokens,
+    int? totalTokens,
   }) async {
     final now = _clock();
     final type = error?.runtimeType.toString();
@@ -119,6 +132,10 @@ class AppLogStore {
       'expected': ?expected,
       'durationMs': ?durationMs,
       'statusCode': ?statusCode,
+      'modelStage': ?modelStage?.name,
+      'inputTokens': ?inputTokens,
+      'outputTokens': ?outputTokens,
+      'totalTokens': ?totalTokens,
     };
     await _db.transaction(() async {
       await _db.customInsert(
@@ -254,6 +271,10 @@ abstract final class AppLog {
     int? expected,
     int? durationMs,
     int? statusCode,
+    ModelRequestStage? modelStage,
+    int? inputTokens,
+    int? outputTokens,
+    int? totalTokens,
   }) {
     final target = store;
     if (target == null) return;
@@ -268,6 +289,10 @@ abstract final class AppLog {
             expected: expected,
             durationMs: durationMs,
             statusCode: statusCode,
+            modelStage: modelStage,
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            totalTokens: totalTokens,
           )
           .catchError((Object _) {}),
     );

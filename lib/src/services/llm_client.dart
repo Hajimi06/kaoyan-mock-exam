@@ -1,9 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import 'app_log.dart';
+
+final _modelStageKey = Object();
+
+Future<T> trackModelStage<T>(
+  ModelRequestStage stage,
+  Future<T> Function() request,
+) => runZoned(request, zoneValues: {_modelStageKey: stage});
 
 class LLMException implements Exception {
   final String message;
@@ -72,6 +80,8 @@ class OpenAICompatibleClient implements VisionLLMClient {
     int? status;
     Object? failure;
     StackTrace? trace;
+    int? inputTokens, outputTokens, totalTokens;
+    int? tokenCount(Object? value) => value is int && value >= 0 ? value : null;
     try {
       final resp = await _http
           .post(
@@ -99,6 +109,16 @@ class OpenAICompatibleClient implements VisionLLMClient {
       }
       final body =
           jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+      if (body['usage'] case final Map<String, dynamic> usage) {
+        inputTokens = tokenCount(usage['prompt_tokens']);
+        outputTokens = tokenCount(usage['completion_tokens']);
+        totalTokens = tokenCount(usage['total_tokens']);
+        if (totalTokens == null &&
+            inputTokens != null &&
+            outputTokens != null) {
+          totalTokens = inputTokens + outputTokens;
+        }
+      }
       final choices = body['choices'] as List;
       if (choices.isEmpty) throw LLMException('无 choices');
       return (choices.first as Map<String, dynamic>)['message']['content']
@@ -115,6 +135,10 @@ class OpenAICompatibleClient implements VisionLLMClient {
         stack: trace,
         durationMs: timer.elapsedMilliseconds,
         statusCode: status,
+        modelStage: Zone.current[_modelStageKey] as ModelRequestStage?,
+        inputTokens: inputTokens,
+        outputTokens: outputTokens,
+        totalTokens: totalTokens,
       );
     }
   }

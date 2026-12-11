@@ -116,6 +116,18 @@ class _AppLogScreenState extends State<AppLogScreen> {
       final all = snapshot.data?.entries ?? const <AppLogEntry>[];
       final rows = all.take(_limit).toList();
       final hasMore = all.length > _limit;
+      final tokensByStage = <String?, int>{};
+      for (final row in rows) {
+        if (row.event != AppLogEvent.modelRequest) continue;
+        if (row.details['totalTokens'] case final int total) {
+          final stage = row.details['modelStage'] as String?;
+          tokensByStage.update(
+            stage,
+            (count) => count + total,
+            ifAbsent: () => total,
+          );
+        }
+      }
       return StudyScaffold(
         title: '应用日志',
         actions: [
@@ -142,6 +154,21 @@ class _AppLogScreenState extends State<AppLogScreen> {
                     if (snapshot.hasData)
                       Text(
                         '共 ${snapshot.data!.total} 条 · 当前显示 ${rows.length} 条',
+                      ),
+                    if (tokensByStage.isNotEmpty)
+                      Text(
+                        '当前显示日志的已知用量 · '
+                        '${tokensByStage.values.fold<int>(0, (sum, count) => sum + count)} tokens',
+                      ),
+                    if (tokensByStage.keys.any((stage) => stage != null))
+                      Text(
+                        [
+                          for (final stage in ModelRequestStage.values)
+                            if (tokensByStage[stage.name] case final int tokens)
+                              '${stage.label} $tokens',
+                          if (tokensByStage[null] case final int tokens)
+                            '其他 $tokens',
+                        ].join(' · '),
                       ),
                     Wrap(
                       spacing: 12,
@@ -234,6 +261,15 @@ class _AppLogScreenState extends State<AppLogScreen> {
                     Text('耗时 $ms 毫秒'),
                   if (details['statusCode'] case final int code)
                     Text('HTTP $code'),
+                  for (final stage in ModelRequestStage.values)
+                    if (details['modelStage'] == stage.name)
+                      Text('组卷阶段 ${stage.label}'),
+                  if (details['inputTokens'] case final int tokens)
+                    Text('输入 $tokens tokens'),
+                  if (details['outputTokens'] case final int tokens)
+                    Text('输出 $tokens tokens'),
+                  if (details['totalTokens'] case final int tokens)
+                    Text('合计 $tokens tokens'),
                   if (details['errorType'] case final String type)
                     Text('异常类型 $type'),
                   if (details['frames'] case final List frames)

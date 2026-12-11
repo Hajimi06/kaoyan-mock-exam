@@ -6,6 +6,37 @@ import 'package:mock_exam/src/services/app_log.dart';
 import 'package:mock_exam/src/ui/app_log_screen.dart';
 
 void main() {
+  testWidgets('模型日志汇总当前显示范围内的实际用量', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final log = AppLogStore(db);
+    await log.write(
+      AppLogEvent.modelRequest,
+      modelStage: ModelRequestStage.revision,
+    );
+    await log.write(
+      AppLogEvent.modelRequest,
+      modelStage: ModelRequestStage.generation,
+      totalTokens: 12,
+    );
+    await log.write(
+      AppLogEvent.modelRequest,
+      modelStage: ModelRequestStage.review,
+      inputTokens: 6,
+      outputTokens: 2,
+      totalTokens: 8,
+    );
+    await tester.pumpWidget(MaterialApp(home: AppLogScreen(store: log)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('20 tokens'), findsOneWidget);
+    expect(find.text('生成 12 · 审核 8'), findsOneWidget);
+
+    await tester.tap(find.text('信息 · 模型请求').first);
+    await tester.pumpAndSettle();
+    expect(find.text('输入 6 tokens'), findsOneWidget);
+    expect(find.text('输出 2 tokens'), findsOneWidget);
+  });
+
   testWidgets('quantitative cleanup displays the count before deleting', (
     tester,
   ) async {

@@ -328,11 +328,14 @@ class GenerationService {
     for (var i = 0; i < 3; i++) {
       await control?.checkpoint();
       try {
-        final raw = await llm.generateJson(
-          systemPrompt: '你是考研命题专家，只输出 JSON。',
-          userPrompt: answerPoints == null
-              ? prompt
-              : '$prompt\n${answerPointsGuidance(answerPoints)}',
+        final raw = await trackModelStage(
+          ModelRequestStage.generation,
+          () => llm.generateJson(
+            systemPrompt: '你是考研命题专家，只输出 JSON。',
+            userPrompt: answerPoints == null
+                ? prompt
+                : '$prompt\n${answerPointsGuidance(answerPoints)}',
+          ),
         );
         await control?.checkpoint();
         final json = jsonDecode(raw) as Map<String, dynamic>;
@@ -386,12 +389,15 @@ class GenerationService {
             );
             await control?.checkpoint();
           }
-          review = await reviewer.review(
-            q: current,
-            knowledgePointName: knowledgePointName,
-            syllabusText: syllabusText,
-            image: image,
-            answerPoints: answerPoints,
+          review = await trackModelStage(
+            ModelRequestStage.review,
+            () => reviewer.review(
+              q: current,
+              knowledgePointName: knowledgePointName,
+              syllabusText: syllabusText,
+              image: image,
+              answerPoints: answerPoints,
+            ),
           );
         } on GenerationCancelled {
           rethrow;
@@ -416,14 +422,17 @@ class GenerationService {
           );
           return null;
         }
-        final revised = await reviser.revise(
-          q: current,
-          issues: review.issues,
-          knowledgePointName: knowledgePointName,
-          syllabusText: syllabusText,
-          requireFigure: requireFigure,
-          difficulty: difficulty,
-          answerPoints: answerPoints,
+        final revised = await trackModelStage(
+          ModelRequestStage.revision,
+          () => reviser.revise(
+            q: current,
+            issues: review.issues,
+            knowledgePointName: knowledgePointName,
+            syllabusText: syllabusText,
+            requireFigure: requireFigure,
+            difficulty: difficulty,
+            answerPoints: answerPoints,
+          ),
         );
         await control?.checkpoint();
         if (revised == null || usedStems.contains(_norm(revised.stem))) {
