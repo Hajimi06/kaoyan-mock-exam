@@ -92,20 +92,19 @@ class DriftGenerationRepository
     int requirementId, {
     int limit = 2,
   }) async {
-    final rows =
-        await (db.select(db.questions)
-              ..where(
-                (q) =>
-                    q.syllabusItemId.equals(requirementId) &
-                    q.source.equals('real'),
-              )
-              ..orderBy([
-                (q) =>
-                    OrderingTerm.asc(const CustomExpression<int>('random()')),
-              ])
-              ..limit(limit))
-            .get();
-    return rows.map(_toQuestion).toList();
+    final rows = await db
+        .customSelect(
+          '''$realQuestionRequirementLinks
+      SELECT q.*
+      FROM real_question_requirements l
+      JOIN questions q ON q.id = l.question_id
+      WHERE l.requirement_id = ?
+      ORDER BY random()
+      LIMIT ?''',
+          variables: [Variable(requirementId), Variable(limit)],
+        )
+        .get();
+    return rows.map((row) => _toQuestion(db.questions.map(row.data))).toList();
   }
 
   @override

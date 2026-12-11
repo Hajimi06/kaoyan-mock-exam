@@ -9,8 +9,6 @@ import '../services/question_package.dart';
 import '../services/app_log.dart';
 import '../data/generation_repository.dart';
 import '../data/requirement_repository.dart';
-import '../services/question_matcher.dart';
-import '../services/llm_client.dart';
 import 'requirement_picker.dart';
 
 import 'package:flutter/material.dart';
@@ -33,7 +31,6 @@ class QuestionBankScreen extends ConsumerStatefulWidget {
 class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
   List<QuestionData> _questions = [];
   bool _loading = true;
-  bool _matching = false;
   bool _readingFile = false;
   List<RequirementInfo> _requirements = [];
 
@@ -101,57 +98,6 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       ref.read(outlineRevisionProvider.notifier).bump();
     } catch (error) {
       _toast('$error');
-    }
-  }
-
-  Future<void> _matchRequirements() async {
-    if (_matching) return;
-    final source = ref.read(repoProvider);
-    if (source is! DriftGenerationRepository) return;
-    final examId = ref.read(currentExamProvider);
-    final pending = _questions.where((q) => q.syllabusItemId == null).toList();
-    if (pending.isEmpty || _requirements.isEmpty) {
-      _toast('没有待匹配真题或可用考纲要求');
-      return;
-    }
-    setState(() => _matching = true);
-    var done = 0, failed = 0;
-    try {
-      final config = await source.getApiConfig();
-      if (config.apiKey.isEmpty) throw StateError('请先在设置中填写模型接口和密钥');
-      final matcher = QuestionMatcher(
-        llm: OpenAICompatibleClient(
-          endpoint: config.endpoint,
-          apiKey: config.apiKey,
-          model: config.model,
-        ),
-      );
-      final repository = RequirementRepository(source.db, examId);
-      for (final question in pending) {
-        if (!mounted) break;
-        final sameTopic = _requirements
-            .where((s) => s.knowledgePointId == question.knowledgePointId)
-            .toList();
-        try {
-          final id = await matcher.matchRequirement(
-            question: question,
-            requirements: sameTopic.isEmpty ? _requirements : sameTopic,
-          );
-          await repository.assignQuestion(question.id!, id);
-          done++;
-        } catch (_) {
-          failed++;
-        }
-      }
-      if (mounted) {
-        await _load();
-        ref.read(outlineRevisionProvider.notifier).bump();
-        _toast('已匹配 $done 道，待人工确认 $failed 道。可在题目下调整关联。');
-      }
-    } catch (error) {
-      _toast('$error');
-    } finally {
-      if (mounted) setState(() => _matching = false);
     }
   }
 
@@ -458,12 +404,6 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         title: '真题资料',
         description: '选择ZIP或JSON题库文件，或手动录入，补充选项、答案与配图，构建自己的参考题库。',
       ),
-      if (ref.read(repoProvider) is DriftGenerationRepository)
-        TextButton.icon(
-          onPressed: _matching ? null : _matchRequirements,
-          icon: const Icon(Icons.auto_awesome),
-          label: Text(_matching ? '正在匹配要求…' : '为未细分真题匹配考纲要求'),
-        ),
       if (_loading)
         const StudyStateView(title: '正在读取真题', loading: true)
       else if (_questions.isEmpty)
@@ -538,7 +478,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               QuestionCard(
                 question: q,
                 onTap: () => _view(q),
-                onDelete: _matching ? null : () => _delete(q),
+                onDelete: () => _delete(q),
               ),
               if (ref.read(repoProvider) is DriftGenerationRepository)
                 Padding(
@@ -546,16 +486,20 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _requirements
-                                .where((s) => s.id == q.syllabusItemId)
-                                .map((s) => '[${s.requirement}] ${s.path}')
-                                .firstOrNull ??
-                            '尚未关联到具体考纲要求',
-                      ),
+                      if (_requirements
+                              .where((s) => s.id == q.syllabusItemId)
+                              .firstOrNull
+                          case final requirement?)
+                        Text(
+                          '单条关联：[${requirement.requirement}] ${requirement.path}',
+                        )
+                      else if (q.knowledgePoints.isEmpty)
+                        const Text('尚未关联到具体考纲要求'),
+                      if (q.knowledgePoints.isNotEmpty)
+                        Text('导入关联：${q.knowledgePoints.join('、')}'),
                       TextButton(
-                        onPressed: _matching ? null : () => _linkRequirement(q),
-                        child: const Text('调整考纲要求关联'),
+                        onPressed: () => _linkRequirement(q),
+                        child: const Text('设置单条关联'),
                       ),
                     ],
                   ),

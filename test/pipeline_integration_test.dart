@@ -5,13 +5,12 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mock_exam/src/data/database.dart';
 import 'package:mock_exam/src/data/generation_repository.dart';
+import 'package:mock_exam/src/data/requirement_repository.dart';
 import 'package:mock_exam/src/models/models.dart';
 import 'package:mock_exam/src/services/generation_service.dart';
 import 'package:mock_exam/src/services/knowledge_tree_builder.dart';
 import 'package:mock_exam/src/services/llm_client.dart';
-import 'package:mock_exam/src/services/material_parser.dart';
-import 'package:mock_exam/src/services/question_matcher.dart';
-import 'package:mock_exam/src/services/weight_calculator.dart';
+import 'package:mock_exam/src/services/question_json.dart';
 import 'package:mock_exam/src/ui/providers.dart';
 
 class _ScriptedLLM implements LLMClient {
@@ -24,9 +23,6 @@ class _ScriptedLLM implements LLMClient {
     if (systemPrompt.contains('分类树')) {
       return '{"modules":[{"name":"数据结构","chapters":[{"name":"线性表","knowledge_points":[{"name":"顺序表","syllabus":[{"requirement":"掌握","content":"顺序表定义与操作"}]},{"name":"链表","syllabus":[{"requirement":"掌握","content":"链表操作"}]}]}]}]}';
     }
-    if (systemPrompt.contains('knowledge_point_id')) {
-      return '{"knowledge_point_id":1}';
-    }
     if (systemPrompt.contains('审核')) {
       return '{"pass":true,"issues":[]}';
     }
@@ -35,7 +31,7 @@ class _ScriptedLLM implements LLMClient {
 }
 
 void main() {
-  test('完整流水线：导入大纲/真题 -> 匹配 -> 权重 -> 生成模拟卷', () async {
+  test('完整流水线：导入大纲和已关联真题 -> 权重 -> 生成模拟卷', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     await seedDefaultExam(db);
     final repo = DriftGenerationRepository(db);
@@ -49,26 +45,17 @@ void main() {
     final kps = await repo.getAllKnowledgePoints(1);
     expect(kps, hasLength(2));
 
-    // 2. 真题 -> 匹配
-    final qs = parseQuestions(
-      '1. 顺序表删除元素的时间复杂度？\nA. O(1)\nB. O(n)\nC. O(log n)\nD. O(n^2)\n答案：B\n解析：略',
-      moduleId: 1,
+    final qs = parseQuestionsJson(
+      '{"questions":[{"type":"单选","stem":"顺序表删除元素的时间复杂度？","options":["O(1)","O(n)","O(log n)","O(n^2)"],"answer":1,"knowledgePoints":["顺序表定义与操作","链表操作"]}]}',
+      1,
     );
     expect(qs, hasLength(1));
-    final matcher = QuestionMatcher(llm: llm);
-    for (final q in qs) {
-      final qid = await repo.insertQuestion(q);
-      final kpId = await matcher.match(question: q, knowledgePoints: kps);
-      await repo.updateQuestionKnowledgePoint(qid, kpId);
-    }
+    await repo.insertQuestion(qs.single);
 
     // 3. 频率 -> 权重
-    final counts = await repo.getQuestionCountsByKnowledgePoint(1);
-    expect(counts, isNotEmpty);
-    final weights = computeWeights(counts);
-    for (final e in weights.entries) {
-      await repo.updateKnowledgePointWeight(e.key, e.value);
-    }
+    final requirements = RequirementRepository(db, 1);
+    expect((await requirements.realCounts()).values, everyElement(1));
+    await requirements.useRealQuestionFrequency();
 
     // 4. 生成模拟卷（默认 distribution 为空 -> 权重推导 40 题）
     final paperId = await GenerationService(
@@ -164,7 +151,9 @@ void main() {
         'ALTER TABLE questions DROP COLUMN syllabus_item_id',
       );
       await db.customStatement('ALTER TABLE syllabus_items DROP COLUMN weight');
-      await db.customStatement('ALTER TABLE paper_questions DROP COLUMN points');
+      await db.customStatement(
+        'ALTER TABLE paper_questions DROP COLUMN points',
+      );
       await db.customStatement('PRAGMA user_version = 2');
       await db.close();
 

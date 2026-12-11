@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
 import 'package:mock_exam/src/data/database.dart';
 import 'package:mock_exam/src/data/generation_repository.dart';
+import 'package:mock_exam/src/data/requirement_repository.dart';
 import 'package:mock_exam/src/services/question_json.dart';
 
 void main() {
@@ -41,8 +42,8 @@ void main() {
         .insert(
           KnowledgePointsCompanion.insert(chapterId: chapterId, name: name),
         );
-    await point(c, '树');
-    await point(c, '栈');
+    final tree = await point(c, '树');
+    final stack = await point(c, '栈');
     await expectLater(point(c2, ' 树 '), throwsA(anything));
     await point(c3, '树');
     final module = (await repo.getModules(e)).first.id;
@@ -50,10 +51,49 @@ void main() {
       '{"questions":[{"type":"单选","stem":"题","options":["a","b"],"answer":0,"knowledgePoints":["树","栈"]}]}',
       module,
     ).single;
-    await repo.insertQuestion(q);
+    final treeRequirement = await db
+        .into(db.syllabusItems)
+        .insert(
+          SyllabusItemsCompanion.insert(
+            knowledgePointId: tree,
+            requirement: '未标注',
+            content: '树',
+          ),
+        );
+    final stackRequirement = await db
+        .into(db.syllabusItems)
+        .insert(
+          SyllabusItemsCompanion.insert(
+            knowledgePointId: stack,
+            requirement: '未标注',
+            content: '栈',
+          ),
+        );
+    final importedId = await repo.insertQuestion(q);
     expect(
       (await repo.getAllQuestions(e)).single.knowledgePoints,
       containsAll(['树', '栈']),
+    );
+    final legacyId = await repo.insertQuestion(
+      parseQuestionsJson(
+        '{"questions":[{"type":"单选","stem":"旧题","options":["a","b"],"answer":0}]}',
+        module,
+      ).single,
+    );
+    final requirements = RequirementRepository(db, e);
+    await requirements.assignQuestion(legacyId, treeRequirement);
+    await requirements.assignQuestion(importedId, treeRequirement);
+    expect(await requirements.realCounts(), {
+      treeRequirement: 2,
+      stackRequirement: 1,
+    });
+    expect(
+      (await repo.getRequirementExamples(stackRequirement)).single.id,
+      importedId,
+    );
+    expect(
+      (await repo.getRequirementExamples(treeRequirement)).map((q) => q.id),
+      unorderedEquals([legacyId, importedId]),
     );
   });
 }

@@ -12,6 +12,20 @@ abstract interface class RequirementSource {
   });
 }
 
+const realQuestionRequirementLinks = '''
+WITH real_question_requirements(question_id, requirement_id) AS (
+  SELECT id, syllabus_item_id
+  FROM questions
+  WHERE source = 'real' AND syllabus_item_id IS NOT NULL
+  UNION
+  SELECT q.id, s.id
+  FROM question_knowledge_points l
+  JOIN questions q ON q.id = l.question_id
+  JOIN syllabus_items s ON s.knowledge_point_id = l.knowledge_point_id
+  WHERE q.source = 'real'
+)
+''';
+
 class RequirementRepository {
   final AppDatabase db;
   final int examId;
@@ -187,14 +201,22 @@ class RequirementRepository {
       });
   Future<Map<int, int>> realCounts() async {
     final ids = (await load()).map((s) => s.id).toList();
-    final rows =
-        await (db.select(db.questions)..where(
-              (q) => q.source.equals('real') & q.syllabusItemId.isIn(ids),
-            ))
-            .get();
     final counts = {for (final id in ids) id: 0};
-    for (final q in rows) {
-      counts[q.syllabusItemId!] = counts[q.syllabusItemId!]! + 1;
+    final rows = await db
+        .customSelect(
+          '''$realQuestionRequirementLinks
+      SELECT l.requirement_id, COUNT(*) AS question_count
+      FROM real_question_requirements l
+      JOIN questions q ON q.id = l.question_id
+      JOIN modules m ON m.id = q.module_id
+      WHERE m.exam_id = ?
+      GROUP BY l.requirement_id''',
+          variables: [Variable(examId)],
+        )
+        .get();
+    for (final row in rows) {
+      final id = row.read<int>('requirement_id');
+      if (counts.containsKey(id)) counts[id] = row.read<int>('question_count');
     }
     return counts;
   }
