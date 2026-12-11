@@ -192,8 +192,8 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
       builder: (ctx) => StudyDialog(
         title: const Text('按真题频率更新权重'),
         content: const Text(
-          '统一按当前配置的真题关联频率更新所有考纲要求的权重。'
-          '未出现过的要求使用固定权重 ${RequirementRepository.unseenRequirementWeight}。',
+          '将当前配置各条考纲要求的权重重新设为 '
+          '${RequirementRepository.frequencyBaseWeight} 加上关联的真题道数。',
         ),
         actions: [
           TextButton(

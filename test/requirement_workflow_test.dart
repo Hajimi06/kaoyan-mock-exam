@@ -264,9 +264,9 @@ void main() {
     await req.assignQuestion(secondQuestion, c);
     await req.useRealQuestionFrequency();
     final items = await req.load();
-    expect(items.singleWhere((s) => s.id == a).weight, 0.001);
-    expect(items.singleWhere((s) => s.id == b).weight, 0.5);
-    expect(items.singleWhere((s) => s.id == c).weight, 0.5);
+    expect(items.singleWhere((s) => s.id == a).weight, 0.5);
+    expect(items.singleWhere((s) => s.id == b).weight, 1.5);
+    expect(items.singleWhere((s) => s.id == c).weight, 1.5);
     final another = await repo.createExam('another');
     final foreign = RequirementRepository(db, another);
     await expectLater(foreign.assignQuestion(question, b), throwsStateError);

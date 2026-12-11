@@ -27,7 +27,7 @@ WITH real_question_requirements(question_id, requirement_id) AS (
 ''';
 
 class RequirementRepository {
-  static const unseenRequirementWeight = 0.001;
+  static const frequencyBaseWeight = 0.5;
 
   final AppDatabase db;
   final int examId;
@@ -225,12 +225,11 @@ class RequirementRepository {
 
   Future<void> useRealQuestionFrequency() => db.transaction(() async {
     final counts = await realCounts();
-    final total = counts.values.fold<int>(0, (a, b) => a + b);
-    if (total == 0) throw StateError('尚无匹配到具体考纲要求的真题');
+    if (!counts.values.any((count) => count > 0)) {
+      throw StateError('尚无匹配到具体考纲要求的真题');
+    }
     for (final entry in counts.entries) {
-      final weight = entry.value == 0
-          ? unseenRequirementWeight
-          : entry.value / total;
+      final weight = frequencyBaseWeight + entry.value;
       await (db.update(db.syllabusItems)..where((s) => s.id.equals(entry.key)))
           .write(SyllabusItemsCompanion(weight: Value(weight)));
     }
