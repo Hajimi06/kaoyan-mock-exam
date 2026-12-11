@@ -229,8 +229,15 @@ void main() {
     final topic = await forest.addNode(root.id, 'topic', knowledge: true);
     final req = RequirementRepository(db, exam);
     final sibling = await forest.addNode(root.id, 'sibling', knowledge: true);
+    final secondRoot = await forest.addBook('second subject');
+    final secondTopic = await forest.addNode(
+      secondRoot.id,
+      'second topic',
+      knowledge: true,
+    );
     final a = await req.add(topic.entityId, 'A', weight: 9),
-        b = await req.add(sibling.entityId, 'B', weight: 8);
+        b = await req.add(sibling.entityId, 'B', weight: 8),
+        c = await req.add(secondTopic.entityId, 'C', weight: 7);
     final question = await repo.insertQuestion(
       QuestionData(
         moduleId: root.entityId,
@@ -243,10 +250,23 @@ void main() {
       ),
     );
     await req.assignQuestion(question, b);
+    final secondQuestion = await repo.insertQuestion(
+      QuestionData(
+        moduleId: secondRoot.entityId,
+        stem: 'another real question',
+        options: ['a', 'b', 'c', 'd'],
+        answerIndex: 0,
+        explanation: '',
+        source: 'real',
+        difficulty: 'easy',
+      ),
+    );
+    await req.assignQuestion(secondQuestion, c);
     await req.useRealQuestionFrequency();
     final items = await req.load();
-    expect(items.singleWhere((s) => s.id == a).weight, 0);
-    expect(items.singleWhere((s) => s.id == b).weight, 1);
+    expect(items.singleWhere((s) => s.id == a).weight, 0.001);
+    expect(items.singleWhere((s) => s.id == b).weight, 0.5);
+    expect(items.singleWhere((s) => s.id == c).weight, 0.5);
     final another = await repo.createExam('another');
     final foreign = RequirementRepository(db, another);
     await expectLater(foreign.assignQuestion(question, b), throwsStateError);

@@ -191,7 +191,10 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
       context: context,
       builder: (ctx) => StudyDialog(
         title: const Text('按真题频率更新权重'),
-        content: const Text('按已明确关联到具体考纲要求的真题频率，覆盖当前配置各条要求的权重；未细分到要求的旧题不计入。'),
+        content: const Text(
+          '统一按当前配置的真题关联频率更新所有考纲要求的权重。'
+          '未出现过的要求使用固定权重 ${RequirementRepository.unseenRequirementWeight}。',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
