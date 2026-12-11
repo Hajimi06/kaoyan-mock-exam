@@ -23,6 +23,15 @@ import 'figure_service.dart';
 import 'image_store.dart';
 
 const _maxReviseRounds = 3;
+const _reviewBatchSize = 5;
+
+typedef _PendingQuestion = ({
+  QuestionReviewInput review,
+  GenerationTarget target,
+  QuestionDifficulty difficulty,
+  int points,
+  bool requireFigure,
+});
 
 class GenerationService {
   final GenerationRepository repo;
@@ -186,6 +195,84 @@ class GenerationService {
         var order = 1;
         var slot = 0;
         var answerIndex = 0;
+        final pending = <_PendingQuestion?>[];
+        final pendingStems = <String>{};
+        bool isUsedStem(String stem) {
+          final key = _norm(stem);
+          return usedStems.contains(key) || pendingStems.contains(key);
+        }
+
+        Future<void> finishSlot(
+          _PendingQuestion? candidate, {
+          ReviewResult? firstReview,
+        }) async {
+          await control?.checkpoint();
+          if (candidate != null) {
+            pendingStems.remove(_norm(candidate.review.question.stem));
+            final q = await _finishReview(
+              candidate,
+              control: control,
+              firstReview: firstReview,
+              isUsedStem: isUsedStem,
+            );
+            if (q != null) {
+              if (q.hasFigure) actualFigures++;
+              Future<void> save() async {
+                final qid = await repo.insertQuestion(q);
+                await repo.insertPaperQuestion(
+                  paperId,
+                  qid,
+                  order,
+                  points: candidate.points,
+                );
+              }
+
+              final repository = repo;
+              if (repository is DriftGenerationRepository) {
+                await repository.db.transaction(save);
+              } else {
+                await save();
+              }
+              usedStems.add(_norm(q.stem));
+              order++;
+              generated++;
+              savedInActivePaper++;
+            }
+          }
+          processed++;
+          report(p + 1);
+        }
+
+        Future<void> flushPending() async {
+          final inputs = {
+            for (var i = 0; i < pending.length; i++)
+              if (pending[i] case final candidate?) i + 1: candidate.review,
+          };
+          var results = <int, ReviewResult>{};
+          if (inputs.length > 1) {
+            await control?.checkpoint();
+            try {
+              results = await trackModelStage(
+                ModelRequestStage.review,
+                () => QuestionReviewer(llm: llm).reviewBatch(inputs),
+              );
+            } on GenerationCancelled {
+              rethrow;
+            } catch (error, stack) {
+              AppLog.record(
+                AppLogEvent.candidateRejected,
+                level: AppLogLevel.warning,
+                error: error,
+                stack: stack,
+              );
+            }
+          }
+          for (var i = 0; i < pending.length; i++) {
+            await finishSlot(pending[i], firstReview: results[i + 1]);
+          }
+          pending.clear();
+        }
+
         for (final target in targets) {
           final syllabus = target.syllabusItem == null
               ? await repo.getSyllabus(target.knowledgePointId)
@@ -235,54 +322,49 @@ class GenerationService {
           for (var i = 0; i < target.count; i++) {
             await control?.checkpoint();
             final requireFigure = figureSlots.contains(slot);
+            if (requireFigure && pending.isNotEmpty) await flushPending();
             final type = typePlan[slot];
             final difficulty = difficultyPlan[slot++];
             final questionPoints = type == kQuestionTypeAnswer
                 ? answerPoints[answerIndex++]
                 : points[type]!;
-            final q = await _generateOne(
+            final fullPoints = type == kQuestionTypeAnswer
+                ? questionPoints
+                : null;
+            final q = await _generateCandidate(
               control: control,
               type: type,
               difficulty: difficulty,
-              answerPoints: type == kQuestionTypeAnswer ? questionPoints : null,
+              answerPoints: fullPoints,
               requireFigure: requireFigure,
-              moduleId: target.moduleId,
-              knowledgePointId: target.knowledgePointId,
-              knowledgePointName: target.knowledgePointName,
-              syllabusText:
-                  '大纲路径：${target.path}\n考点：${target.knowledgePointName}\n$syllabusText',
-              syllabusItemId: target.syllabusItem?.id,
-              chapterId: target.chapterId,
               prompt:
                   '${prompt.replaceAll('{本题题型}', type)}\n${difficulty.prompt}\n${questionTypeSchema(type, difficulty: difficulty.name)}\n${requireFigure ? figurePrompt : '本题不配图，不输出figure字段，题干不得引用未提供的图。'}',
-              usedStems: usedStems,
+              isUsedStem: isUsedStem,
             );
-            if (q != null) {
-              if (q.hasFigure) actualFigures++;
-              Future<void> save() async {
-                final qid = await repo.insertQuestion(q);
-                await repo.insertPaperQuestion(
-                  paperId,
-                  qid,
-                  order,
-                  points: questionPoints,
-                );
-              }
-
-              final repository = repo;
-              if (repository is DriftGenerationRepository) {
-                await repository.db.transaction(save);
-              } else {
-                await save();
-              }
-              order++;
-              generated++;
-              savedInActivePaper++;
+            final _PendingQuestion? candidate = q == null
+                ? null
+                : (
+                    review: (
+                      question: q,
+                      knowledgePointName: target.knowledgePointName,
+                      syllabusText: '大纲路径：${target.path}\n$syllabusText',
+                      answerPoints: fullPoints,
+                    ),
+                    target: target,
+                    difficulty: difficulty,
+                    points: questionPoints,
+                    requireFigure: requireFigure,
+                  );
+            if (requireFigure) {
+              await finishSlot(candidate);
+            } else {
+              if (q != null) pendingStems.add(_norm(q.stem));
+              pending.add(candidate);
+              if (pending.length == _reviewBatchSize) await flushPending();
             }
-            processed++;
-            report(p + 1);
           }
         }
+        await flushPending();
         if (control?.isCancelled == true &&
             savedInActivePaper < typePlan.length) {
           throw const GenerationCancelled();
@@ -305,26 +387,16 @@ class GenerationService {
     return paperIds;
   }
 
-  Future<QuestionData?> _generateOne({
+  Future<GeneratedQuestion?> _generateCandidate({
     required GenerationControl? control,
-    int? syllabusItemId,
-    int? chapterId,
     required String type,
     required QuestionDifficulty difficulty,
     required int? answerPoints,
     required bool requireFigure,
-    required int moduleId,
-    required int knowledgePointId,
-    required String knowledgePointName,
-    required String syllabusText,
     required String prompt,
-    required Set<String> usedStems,
+    required bool Function(String) isUsedStem,
   }) async {
-    final reviewer = QuestionReviewer(llm: llm);
-    final reviser = QuestionReviser(llm: llm);
-
     // 生成候选：最多 3 次，跳过非法 JSON 与重复题干。
-    GeneratedQuestion? q;
     for (var i = 0; i < 3; i++) {
       await control?.checkpoint();
       try {
@@ -356,9 +428,7 @@ class GenerationService {
           'type': type,
           'difficulty': difficulty.name,
         });
-        if (usedStems.contains(_norm(g.stem))) continue;
-        q = g;
-        break;
+        if (!isUsedStem(g.stem)) return g;
       } on GenerationCancelled {
         rethrow;
       } catch (error, stack) {
@@ -372,8 +442,23 @@ class GenerationService {
         continue;
       }
     }
-    if (q == null) return null;
-    var current = q;
+    return null;
+  }
+
+  Future<QuestionData?> _finishReview(
+    _PendingQuestion candidate, {
+    required GenerationControl? control,
+    required ReviewResult? firstReview,
+    required bool Function(String) isUsedStem,
+  }) async {
+    final reviewer = QuestionReviewer(llm: llm);
+    final reviser = QuestionReviser(llm: llm);
+    final (:question, :knowledgePointName, :syllabusText, :answerPoints) =
+        candidate.review;
+    final target = candidate.target;
+    final difficulty = candidate.difficulty;
+    final requireFigure = candidate.requireFigure;
+    var current = question;
 
     Uint8List? finalImage;
     try {
@@ -389,16 +474,18 @@ class GenerationService {
             );
             await control?.checkpoint();
           }
-          review = await trackModelStage(
-            ModelRequestStage.review,
-            () => reviewer.review(
-              q: current,
-              knowledgePointName: knowledgePointName,
-              syllabusText: syllabusText,
-              image: image,
-              answerPoints: answerPoints,
-            ),
-          );
+          review =
+              (round == 0 ? firstReview : null) ??
+              await trackModelStage(
+                ModelRequestStage.review,
+                () => reviewer.review(
+                  q: current,
+                  knowledgePointName: knowledgePointName,
+                  syllabusText: syllabusText,
+                  image: image,
+                  answerPoints: answerPoints,
+                ),
+              );
         } on GenerationCancelled {
           rethrow;
         } catch (error, stack) {
@@ -435,7 +522,7 @@ class GenerationService {
           ),
         );
         await control?.checkpoint();
-        if (revised == null || usedStems.contains(_norm(revised.stem))) {
+        if (revised == null || isUsedStem(revised.stem)) {
           return null;
         }
         current = revised;
@@ -443,14 +530,13 @@ class GenerationService {
       final images = finalImage == null
           ? <String>[]
           : [await imageSaver(finalImage)];
-      usedStems.add(_norm(current.stem));
       return _toQuestion(
-        moduleId,
-        knowledgePointId,
+        target.moduleId,
+        target.knowledgePointId,
         current,
         images,
-        syllabusItemId,
-        chapterId,
+        target.syllabusItem?.id,
+        target.chapterId,
       );
     } on GenerationCancelled {
       rethrow;

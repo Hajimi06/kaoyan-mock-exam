@@ -230,6 +230,60 @@ class _ReviseLLM implements LLMClient {
 }
 
 void main() {
+  test('无图题最多五道一批，批审响应乱序也按原卷顺序保存', () async {
+    final repo = _figureRepo();
+    final llm = _BatchReviewLLM();
+    await GenerationService(
+      repo: repo,
+      llm: llm,
+    ).generatePapers(examId: 1, title: '批审', subjectDistribution: {'A': 8});
+    expect(llm.batchSizes, [5, 3]);
+    expect(llm.individualReviews, isEmpty);
+    expect(llm.revisions, isEmpty);
+    expect(repo.savedQuestions.map((q) => q.stem), [
+      for (var i = 1; i <= 8; i++) '题$i',
+    ]);
+  });
+
+  test('批审拒绝的题单独修改，漏审或编号重复的题单独重审', () async {
+    final repo = _figureRepo();
+    final llm = _BatchReviewLLM(partial: true);
+    await GenerationService(
+      repo: repo,
+      llm: llm,
+    ).generatePapers(examId: 1, title: '部分通过', subjectDistribution: {'A': 5});
+    expect(llm.batchSizes, [5]);
+    expect(llm.revisions, ['题2']);
+    expect(llm.individualReviews, ['修订题2', '题3', '题4']);
+    expect(repo.savedQuestions.map((q) => q.stem), [
+      '题1',
+      '修订题2',
+      '题3',
+      '题4',
+      '题5',
+    ]);
+  });
+
+  test('批审请求期间取消，不保存这批候选题', () async {
+    final repo = _figureRepo();
+    final gate = Completer<void>();
+    final llm = _BatchReviewLLM(batchGate: gate.future);
+    final control = GenerationControl();
+    final generation = GenerationService(repo: repo, llm: llm).generatePapers(
+      examId: 1,
+      title: '取消批审',
+      subjectDistribution: {'A': 5},
+      control: control,
+    );
+    await llm.batchStarted.future;
+    control.cancel();
+    gate.complete();
+    expect(await generation, [1]);
+    expect(repo.savedQuestions, isEmpty);
+    expect(repo.statuses, ['cancelled_empty']);
+    expect(llm.individualReviews, isEmpty);
+  });
+
   test('生成一套试卷：题数正确且已保存', () async {
     final repo = _FakeRepo(
       exam: ExamConfig(
@@ -420,7 +474,7 @@ void main() {
   );
   test('reports saved progress, pauses the next request and cancels remaining work', () async {
     final repo = _figureRepo();
-    final llm = _MixedLLM()..rejected = true;
+    final llm = _BatchReviewLLM();
     final control = GenerationControl();
     final paused = Completer<void>();
     final updates = <GenerationProgress>[];
@@ -441,7 +495,8 @@ void main() {
     );
     await paused.future;
     await Future<void>.delayed(Duration.zero);
-    expect(llm.prompts, hasLength(2));
+    expect(llm.batchSizes, [3]);
+    expect(llm.individualReviews, isEmpty);
     expect(repo.paperQuestions, hasLength(1));
     control.resume();
     expect(await generation, [1]);
@@ -568,14 +623,18 @@ void main() {
       );
       expect(ids, hasLength(2));
       expect(repo.paperQuestionPoints, [12, 2, 8, 12, 2, 8]);
-      final answerPrompts = llm.prompts
-          .where((prompt) => prompt.contains('本题满分'))
-          .toList();
-      final firstPoints = RegExp(r'本题满分：(\d+) 分');
-      expect(
-        answerPrompts.map((prompt) => firstPoints.firstMatch(prompt)!.group(1)),
-        ['12', '12', '12', '12', '8', '8', '12', '12', '8', '8'],
+      final score = RegExp(r'本题满分：(\d+) 分');
+      final generationPrompts = llm.prompts.where(
+        (prompt) => prompt.contains('本次只生成') && score.hasMatch(prompt),
       );
+      expect(
+        generationPrompts.map((prompt) => score.firstMatch(prompt)!.group(1)),
+        ['12', '8', '12', '8'],
+      );
+      expect(llm.batchPoints, [
+        [12, 8],
+        [12, 8],
+      ]);
     },
   );
 
@@ -695,12 +754,25 @@ class _MixedLLM implements LLMClient {
   int seq = 0;
   bool rejected = false;
   final prompts = <String>[];
+  final batchPoints = <List<int>>[];
   @override
   Future<String> generateJson({
     required String systemPrompt,
     required String userPrompt,
   }) async {
     prompts.add(userPrompt);
+    if (systemPrompt.contains('逐题独立审核')) {
+      final rows = jsonDecode(userPrompt) as List;
+      batchPoints.add([
+        for (final row in rows)
+          if (row['满分'] case final int points) points,
+      ]);
+      return jsonEncode({
+        'reviews': [
+          for (final row in rows) {'id': row['id'], 'pass': true, 'issues': []},
+        ],
+      });
+    }
     if (systemPrompt.contains('审核专家')) {
       if (!rejected) {
         rejected = true;
@@ -719,6 +791,70 @@ class _MixedLLM implements LLMClient {
         : '"answers":["参考"]';
     return '{"type":"$type","stem":"题${++seq}",$answer,"explanation":"解析"}';
   }
+}
+
+class _BatchReviewLLM implements LLMClient {
+  _BatchReviewLLM({this.partial = false, this.batchGate});
+  final bool partial;
+  final Future<void>? batchGate;
+  final batchStarted = Completer<void>();
+  final batchSizes = <int>[];
+  final individualReviews = <String>[];
+  final revisions = <String>[];
+  int _generated = 0;
+
+  @override
+  Future<String> generateJson({
+    required String systemPrompt,
+    required String userPrompt,
+  }) async {
+    if (systemPrompt.contains('逐题独立审核')) {
+      final input = jsonDecode(userPrompt) as List<dynamic>;
+      final ids = input.map((entry) => entry['id'] as int).toList();
+      batchSizes.add(ids.length);
+      if (!batchStarted.isCompleted) batchStarted.complete();
+      await batchGate;
+      return jsonEncode({
+        'reviews': partial
+            ? [
+                {'id': 5, 'pass': true, 'issues': []},
+                {'id': 4, 'pass': true, 'issues': []},
+                {'id': 4, 'pass': true, 'issues': []},
+                {
+                  'id': 2,
+                  'pass': false,
+                  'issues': ['修正答案'],
+                },
+                {'id': 1, 'pass': true, 'issues': []},
+              ]
+            : [
+                for (final id in ids.reversed)
+                  {'id': id, 'pass': true, 'issues': []},
+              ],
+      });
+    }
+    if (systemPrompt.contains('审核专家')) {
+      individualReviews.add(_stem(userPrompt));
+      return '{"pass":true,"issues":[]}';
+    }
+    final String stem;
+    if (systemPrompt.contains('改进题目')) {
+      final oldStem = _stem(userPrompt);
+      revisions.add(oldStem);
+      stem = '修订$oldStem';
+    } else {
+      stem = '题${++_generated}';
+    }
+    return jsonEncode({
+      'stem': stem,
+      'options': ['a', 'b', 'c', 'd'],
+      'answer': 0,
+      'explanation': '解析',
+    });
+  }
+
+  String _stem(String prompt) =>
+      RegExp(r'"stem":"([^"]+)"').firstMatch(prompt)!.group(1)!;
 }
 
 _FakeRepo _figureRepo() => _FakeRepo(
