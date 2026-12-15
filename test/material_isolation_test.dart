@@ -5,6 +5,23 @@ import 'package:mock_exam/src/data/database.dart';
 import 'package:mock_exam/src/data/generation_repository.dart';
 
 void main() {
+  test('delete only the selected material in its own exam', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = DriftGenerationRepository(db);
+    final a = await repo.createExam('A');
+    final b = await repo.createExam('B');
+    final id = await repo.insertMaterial(a, '教材', '旧版');
+    await repo.insertMaterial(a, '教材', '新版');
+    await repo.insertMaterial(b, '教材', '其他配置');
+    await expectLater(repo.deleteMaterial(b, id), throwsStateError);
+    expect(await repo.getAllMaterialTexts(a), ['旧版', '新版']);
+    await repo.deleteMaterial(a, id);
+    expect(await repo.getAllMaterialTexts(a), ['新版']);
+    expect(await repo.getAllMaterialTexts(b), ['其他配置']);
+    expect(await repo.getMaterials(a), hasLength(1));
+  });
+
   test(
     'materials are isolated, copied and deleted with their config',
     () async {

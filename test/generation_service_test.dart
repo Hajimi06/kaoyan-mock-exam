@@ -160,6 +160,8 @@ class _FakeRepo implements GenerationRepository {
   @override
   Future<int> getUnassignedMaterialCount() async => 0;
   @override
+  Future<void> deleteMaterial(int examId, int materialId) async {}
+  @override
   Future<void> assignUnassignedMaterials(int examId) async {}
   @override
   Future<List<ExamConfig>> getAllExams() async => [];

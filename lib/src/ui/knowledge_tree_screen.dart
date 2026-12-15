@@ -164,6 +164,7 @@ class _KnowledgeTreeScreenState extends ConsumerState<KnowledgeTreeScreen> {
           examName: exam.name,
           legacyCount: legacyCount,
           materials: materials,
+          onDelete: (id) => repo.deleteMaterial(examId, id),
         ),
       );
       if (!mounted || result == null) return;

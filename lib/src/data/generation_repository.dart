@@ -65,6 +65,7 @@ abstract class GenerationRepository {
   Future<List<QuestionData>> getAllQuestions(int examId);
   Future<void> deleteQuestion(int questionId);
   Future<int> insertMaterial(int examId, String title, String rawText);
+  Future<void> deleteMaterial(int examId, int materialId);
   Future<List<String>> getAllMaterialTexts(int examId);
   Future<List<MaterialDocInfo>> getMaterials(int examId);
   Future<int> getUnassignedMaterialCount();
@@ -939,6 +940,47 @@ class DriftGenerationRepository
     return result;
   }
 
+  Future<void> deleteRealQuestions(
+    int examId,
+    List<int> ids,
+  ) => db.transaction(() async {
+    for (var start = 0; start < ids.length; start += 400) {
+      final batch = ids.skip(start).take(400).toList();
+      final params = List.filled(batch.length, '?').join(',');
+      final args = batch.map((id) => Variable<int>(id)).toList();
+      final used = await db
+          .customSelect(
+            'SELECT 1 FROM paper_questions WHERE question_id IN ($params) '
+            'UNION ALL SELECT 1 FROM attempts WHERE question_id IN ($params) LIMIT 1',
+            variables: [...args, ...args],
+          )
+          .get();
+      if (used.isNotEmpty) {
+        throw StateError('这组真题中有题目已用于试卷或作答记录，无法整套删除。');
+      }
+      for (final table in [
+        'question_exam_sources',
+        'question_sources',
+        'question_knowledge_points',
+        'image_chunks',
+      ]) {
+        await db.customUpdate(
+          'DELETE FROM $table WHERE question_id IN ($params)',
+          variables: args,
+        );
+      }
+      final count = await db.customUpdate(
+        "DELETE FROM questions WHERE source='real' AND id IN ($params) "
+        'AND module_id IN (SELECT id FROM modules WHERE exam_id=?)',
+        variables: [...args, Variable(examId)],
+        updates: {db.questions},
+      );
+      if (count != batch.length) {
+        throw StateError('真题列表已变化，请刷新后重试。');
+      }
+    }
+  });
+
   @override
   Future<void> deleteQuestion(int questionId) async {
     await db.transaction(() async {
@@ -964,6 +1006,14 @@ class DriftGenerationRepository
             parsedStatus: 'raw',
           ),
         );
+  }
+
+  @override
+  Future<void> deleteMaterial(int examId, int materialId) async {
+    final deleted = await (db.delete(
+      db.materialDocs,
+    )..where((t) => t.examId.equals(examId) & t.id.equals(materialId))).go();
+    if (deleted == 0) throw StateError('当前配置中找不到该资料');
   }
 
   @override

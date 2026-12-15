@@ -14,7 +14,9 @@ class WordMaterialDialog extends ConsumerStatefulWidget {
   final String examName;
   final int legacyCount;
   final List<MaterialDocInfo> materials;
+  final Future<void> Function(int id)? onDelete;
   const WordMaterialDialog({
+    this.onDelete,
     super.key,
     required this.examName,
     required this.legacyCount,
@@ -25,6 +27,47 @@ class WordMaterialDialog extends ConsumerStatefulWidget {
 }
 
 class _WordMaterialDialogState extends ConsumerState<WordMaterialDialog> {
+  late final _docs = widget.materials.toList();
+  bool _deleting = false;
+
+  Future<void> _delete(MaterialDocInfo doc) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StudyDialog(
+        title: const Text('删除参考资料？'),
+        content: Text(
+          '从「${widget.examName}」删除「${doc.title}」后，今后组卷将不再检索这份资料。原文件和已生成的试卷会保留。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('确认删除'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _deleting = true;
+      _error = null;
+    });
+    try {
+      await widget.onDelete!(doc.id);
+      if (mounted) setState(() => _docs.remove(doc));
+    } catch (_) {
+      if (mounted) setState(() => _error = '删除失败，请重新打开参考资料后重试');
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
   WordMaterial? _material;
   bool _loading = false;
   String? _error;
@@ -79,21 +122,38 @@ class _WordMaterialDialogState extends ConsumerState<WordMaterialDialog> {
           children: [
             Text('所属配置：${widget.examName}。资料仅用于此配置的出题检索。'),
             const SizedBox(height: 12),
-            if (widget.materials.isNotEmpty) ...[
+            if (_docs.isNotEmpty) ...[
               Text(
-                '已导入 ${widget.materials.length} 份资料',
+                '已导入 ${_docs.length} 份资料',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              for (final doc in widget.materials)
+              for (final doc in _docs)
                 StudyPanel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(doc.title),
                       Text('${doc.rawText.length} 字符'),
-                      TextButton(
-                        onPressed: () => _preview(doc.title, doc.rawText),
-                        child: const Text('查看正文'),
+                      Wrap(
+                        children: [
+                          TextButton(
+                            onPressed: () => _preview(doc.title, doc.rawText),
+                            child: const Text('查看正文'),
+                          ),
+                          if (widget.onDelete != null)
+                            TextButton.icon(
+                              icon: const Icon(Icons.delete_outline),
+                              label: const Text('删除'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .error,
+                              ),
+                              onPressed: _loading || _deleting
+                                  ? null
+                                  : () => _delete(doc),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -109,7 +169,7 @@ class _WordMaterialDialogState extends ConsumerState<WordMaterialDialog> {
             StudyButton(
               label: _loading ? '正在读取与解析…' : '选择 Word 文件',
               busy: _loading,
-              onPressed: _loading ? null : _select,
+              onPressed: _loading || _deleting ? null : _select,
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -142,7 +202,7 @@ class _WordMaterialDialogState extends ConsumerState<WordMaterialDialog> {
                     '有 ${widget.legacyCount} 份旧资料尚未归属配置，暂不参与出题。若都属于「${widget.examName}」，可将它们归入当前配置。',
               ),
               TextButton(
-                onPressed: _loading
+                onPressed: _loading || _deleting
                     ? null
                     : () => Navigator.pop<MaterialImportResult>(context, (
                         material: null,
@@ -161,7 +221,7 @@ class _WordMaterialDialogState extends ConsumerState<WordMaterialDialog> {
         ),
         StudyButton(
           label: '导入',
-          onPressed: material == null || _loading
+          onPressed: material == null || _loading || _deleting
               ? null
               : () => Navigator.pop<MaterialImportResult>(context, (
                   material: material,

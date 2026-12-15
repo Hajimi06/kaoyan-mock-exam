@@ -20,6 +20,12 @@ class MaterialRepo extends ScreenRepo {
       rawText: '${'前段文字。' * 250}\n\n全文末尾标记',
     ),
   ];
+  (int, int)? deleted;
+  @override
+  Future<void> deleteMaterial(int examId, int materialId) async {
+    deleted = (examId, materialId);
+  }
+
   int? importedExam;
   int? claimedExam;
   String? importedText;
@@ -41,6 +47,36 @@ class MaterialRepo extends ScreenRepo {
 }
 
 void main() {
+  testWidgets('资料删除可取消，确认后刷新列表', (tester) async {
+    final repo = MaterialRepo();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          repoProvider.overrideWithValue(repo),
+          currentExamProvider.overrideWith(SelectedExam.new),
+        ],
+        child: MaterialApp(
+          theme: StudyTheme.light,
+          home: const KnowledgeTreeScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('参考资料'));
+    await tester.pumpAndSettle();
+    for (final action in ['取消', '确认删除']) {
+      expect(repo.deleted, isNull);
+      await tester.ensureVisible(find.text('删除'));
+      await tester.tap(find.text('删除'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action).last);
+      await tester.pumpAndSettle();
+    }
+    expect(repo.deleted, (1, 1));
+    expect(find.text('当前配置还没有参考资料'), findsOneWidget);
+    expect(find.text('已导入教材.docx'), findsNothing);
+  });
+
   for (final claim in [false, true]) {
     testWidgets(
       claim
@@ -114,7 +150,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('全文末尾标记'),
       300,
-      scrollable: find.descendant(of: find.byType(MaterialPreviewScreen), matching: find.byType(Scrollable)).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(MaterialPreviewScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(find.text('全文末尾标记'), findsOneWidget);
   });

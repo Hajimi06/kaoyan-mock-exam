@@ -21,17 +21,26 @@ import '../services/question_json.dart';
 import 'json_import_preview_screen.dart';
 import 'manual_entry_screen.dart';
 import 'providers.dart';
+import 'workspace_data.dart';
 
 class QuestionBankScreen extends ConsumerStatefulWidget {
-  const QuestionBankScreen({super.key});
+  final String? sourceKey;
+  final String? sourceTitle;
+  const QuestionBankScreen({super.key, this.sourceKey, this.sourceTitle});
   @override
   ConsumerState<QuestionBankScreen> createState() => _QuestionBankScreenState();
 }
 
 class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
   List<QuestionData> _questions = [];
+  final Map<int, String> _sourceKeys = {};
+  final Map<String, String> _sourceTitles = {};
+  final Map<String, int> _sourceYears = {};
+  bool _ascending = false;
+  final Map<int, int> _sourceNumbers = {};
   bool _loading = true;
   bool _readingFile = false;
+  bool _deleting = false;
   List<RequirementInfo> _requirements = [];
 
   @override
@@ -47,9 +56,58 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     final requirements = repo is RequirementSource
         ? await (repo as RequirementSource).getRequirements(examId)
         : <RequirementInfo>[];
+    if (repo is DriftGenerationRepository) {
+      final rows = await repo.db
+          .customSelect(
+            'SELECT q.id,e.exam_code,e.year,e.question_number,s.original_number,'
+            'd.id AS document_id,d.file_name FROM questions q '
+            'LEFT JOIN question_exam_sources e ON e.question_id=q.id '
+            'LEFT JOIN question_sources s ON s.question_id=q.id '
+            'LEFT JOIN source_documents d ON d.id=s.source_doc_id',
+          )
+          .get();
+      _sourceKeys.clear();
+      _sourceTitles.clear();
+      _sourceYears.clear();
+      _sourceNumbers.clear();
+      for (final row in rows) {
+        final id = row.read<int>('id');
+        final code = row.readNullable<String>('exam_code');
+        final year = row.readNullable<int>('year');
+        final document = row.readNullable<int>('document_id');
+        final key = code != null || year != null
+            ? 'exam:${code ?? ""}:${year ?? ""}'
+            : document != null
+            ? 'document:$document'
+            : 'unknown';
+        _sourceKeys[id] = key;
+        if (year != null) _sourceYears[key] = year;
+        _sourceTitles[key] = code != null || year != null
+            ? [if (year != null) '$year 年', ?code, '真题'].join(' · ')
+            : row.readNullable<String>('file_name') ?? '未标注来源';
+        final number =
+            row.readNullable<int>('question_number') ??
+            row.readNullable<int>('original_number');
+        if (number != null) _sourceNumbers[id] = number;
+      }
+    }
     if (!mounted) return;
     setState(() {
-      _questions = qs.where((q) => q.source == 'real').toList();
+      _questions =
+          qs
+              .where(
+                (q) =>
+                    q.source == 'real' &&
+                    (widget.sourceKey == null ||
+                        (_sourceKeys[q.id] ?? 'unknown') == widget.sourceKey),
+              )
+              .toList()
+            ..sort((a, b) {
+              final order = (_sourceNumbers[a.id] ?? 2147483647).compareTo(
+                _sourceNumbers[b.id] ?? 2147483647,
+              );
+              return order != 0 ? order : (a.id ?? 0).compareTo(b.id ?? 0);
+            });
       _loading = false;
       _requirements = requirements;
     });
@@ -59,6 +117,78 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     context,
     MaterialPageRoute(builder: (_) => QuestionDetailScreen(question: q)),
   );
+  List<String> _sortedSources() {
+    final keys = _questions.map((q) => _sourceKeys[q.id] ?? 'unknown').toSet();
+    return keys.toList()..sort((a, b) {
+      final left = _sourceYears[a];
+      final right = _sourceYears[b];
+      if (left != right) {
+        if (left == null) return 1;
+        if (right == null) return -1;
+        return _ascending ? left.compareTo(right) : right.compareTo(left);
+      }
+      final byTitle = (_sourceTitles[a] ?? '').compareTo(
+        _sourceTitles[b] ?? '',
+      );
+      return byTitle != 0 ? byTitle : a.compareTo(b);
+    });
+  }
+
+  Future<void> _deleteSource(String key) async {
+    final repo = ref.read(repoProvider);
+    if (_deleting || repo is! DriftGenerationRepository) return;
+    final exam = ref.read(currentExamProvider);
+    final ids = [
+      for (final q in _questions)
+        if ((_sourceKeys[q.id] ?? 'unknown') == key) q.id!,
+    ];
+    final title = _sourceTitles[key] ?? '未标注来源';
+    setState(() => _deleting = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StudyDialog(
+          title: const Text('删除整套真题？'),
+          content: Text('将永久删除「$title」下全部 ${ids.length} 道真题及其考纲关联。此操作无法撤销。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(ctx).colorScheme.error,
+              ),
+              child: const Text('确认删除'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          confirmed != true ||
+          ref.read(currentExamProvider) != exam) {
+        return;
+      }
+      await repo.deleteRealQuestions(exam, ids);
+      if (!mounted) return;
+      ref.read(outlineRevisionProvider.notifier).bump();
+      ref.invalidate(workspaceDataProvider);
+      setState(
+        () => _questions.removeWhere(
+          (q) => (_sourceKeys[q.id] ?? 'unknown') == key,
+        ),
+      );
+      _toast('已删除 ${ids.length} 道真题');
+    } on StateError catch (e) {
+      _toast(e.message);
+    } catch (_) {
+      _toast('删除失败，请重试');
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
   Future<void> _delete(QuestionData q) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -392,7 +522,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
 
   @override
   Widget build(BuildContext context) => StudyPage(
-    title: '真题库',
+    title: widget.sourceTitle ?? '真题库',
     bottomAction: StudyButton(
       label: _readingFile ? '正在读取题库…' : '添加真题',
       busy: _readingFile,
@@ -401,8 +531,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     children: [
       StudyHeader(
         eyebrow: '准备 · ${_questions.length} 道真题',
-        title: '真题资料',
-        description: '选择ZIP或JSON题库文件，或手动录入，补充选项、答案与配图，构建自己的参考题库。',
+        title: widget.sourceTitle ?? '真题来源',
+        description: widget.sourceKey == null
+            ? '按考试代码和年份查看真题；未标注考试的题目按导入文件归类。'
+            : '按原卷题号排序；未记录题号的题目排在最后。',
       ),
       if (_loading)
         const StudyStateView(title: '正在读取真题', loading: true)
@@ -412,7 +544,45 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           description: '点击下方按钮录入真题，或导入已有的 JSON 数据。',
           icon: Icons.library_books_outlined,
         )
-      else
+      else if (widget.sourceKey == null) ...[
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('年份倒序')),
+            ButtonSegment(value: true, label: Text('年份正序')),
+          ],
+          selected: {_ascending},
+          onSelectionChanged: (values) =>
+              setState(() => _ascending = values.single),
+        ),
+        for (final key in _sortedSources())
+          StudyActionCard(
+            icon: Icons.folder_outlined,
+            title: _sourceTitles[key] ?? '未标注来源',
+            trailing: ref.read(repoProvider) is DriftGenerationRepository
+                ? TextButton(
+                    onPressed: _deleting ? null : () => _deleteSource(key),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    child: const Text('删除整套'),
+                  )
+                : null,
+            description:
+                '${_questions.where((q) => (_sourceKeys[q.id] ?? 'unknown') == key).length} 道真题',
+            onTap: () async {
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => QuestionBankScreen(
+                    sourceKey: key,
+                    sourceTitle: _sourceTitles[key] ?? '未标注来源',
+                  ),
+                ),
+              );
+              await _load();
+            },
+          ),
+      ] else
         for (final q in _questions)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,6 +645,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     );
                   },
                 ),
+              Text(
+                _sourceNumbers[q.id] == null
+                    ? '题号未记录'
+                    : '第 ${_sourceNumbers[q.id]} 题',
+              ),
               QuestionCard(
                 question: q,
                 onTap: () => _view(q),
